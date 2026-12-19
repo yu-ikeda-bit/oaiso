@@ -170,7 +170,7 @@ tr.click{cursor:pointer}
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
 </button>
 <nav class="tabs" id="tabs">
-  <button data-tab="tables"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>卓</button>
+  <button data-tab="tables"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span id="tabTablesLabel">卓</span></button>
   <button data-tab="sales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>売上</button>
   <button data-tab="customers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>お客さん</button>
   <button data-tab="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg>メニュー・設定</button>
@@ -249,7 +249,7 @@ function sampleMenu(){
 function seed(){
   return { v:1, sampleMenu:true, menu:sampleMenu(),
     tables:["1","2","3","4","5","6","カウンター1","カウンター2","カウンター3","カウンター4"],
-    settings:{cutoff:5, autoOtoshi:true, otoshiName:"お通し", idleMin:40, autoConfirm:true, confirmSec:4, speak:true},
+    settings:{mode:"name", cutoff:5, autoOtoshi:true, otoshiName:"お通し", idleMin:40, autoConfirm:true, confirmSec:4, speak:true},
     open:{}, sales:[], customers:[] };
 }
 function load(){ try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch(e){ storageOK = false; return null; } }
@@ -426,6 +426,19 @@ function bizDate(ts){
 function dateLabel(ds){ const [y,m,d] = ds.split("-").map(Number); const w = "日月火水木金土"[new Date(y, m-1, d).getDay()]; return `${m}月${d}日（${w}）`; }
 function shiftDate(ds, n){ const [y,m,d] = ds.split("-").map(Number); const t = new Date(y, m-1, d + n, 12); return t.getFullYear() + "-" + pad2(t.getMonth()+1) + "-" + pad2(t.getDate()); }
 
+/* ---------- ticket naming: お客様の名前 or 卓番 ---------- */
+const nameMode = () => D.settings.mode !== "table";
+const unitLabel = () => nameMode() ? "お名前" : "卓";
+const HONOR = /(さん|さま|様|ちゃん|くん|サン|サマ|チャン|クン)$/;
+const stripHonor = x => String(x || "").trim().replace(HONOR, "").trim();
+function callName(label){
+  if (nameMode()) return HONOR.test(label) ? label : label + "さん";
+  return label + (/^\d+$/.test(label) ? "番" : "");
+}
+const normName = x => norm(stripHonor(x)).replace(/(サン|サマ|様|チャン|クン)$/, "");
+function custByName(name){ const n = normName(name); return n ? D.customers.find(c => normName(c.name) === n) : null; }
+function openByCustomer(id){ return Object.values(D.open).find(t => t.customerId === id); }
+
 let IDX = [];
 function buildIndex(){
   IDX = [];
@@ -458,12 +471,13 @@ function suggest(s){
 function parseUtter(raw, defTable){
   let s = norm(raw);
   const r = {raw, table:null, lines:[], guests:null, cmd:null, sugg:[]};
-  const named = D.tables.map(t => ({t, n:norm(t)})).filter(x => !/^\d+$/.test(x.n) && x.n.length >= 2).sort((a, b) => b.n.length - a.n.length);
+  if (nameMode()) parseName(r, s, raw, x => { s = x; });
+  else { const named = D.tables.map(t => ({t, n:norm(t)})).filter(x => !/^\d+$/.test(x.n) && x.n.length >= 2).sort((a, b) => b.n.length - a.n.length);
   for (const {t, n} of named) if (s.includes(n)) { r.table = t; s = s.replace(n, ""); break; }
   if (!r.table) {
     const m = s.match(/(\d+)(?:番テーブル|番卓|番席|番|卓|テーブル)/) || s.match(/(?:テーブル|卓)(\d+)/);
     if (m) { const t = D.tables.find(t => norm(t) === m[1]); if (t) { r.table = t; s = s.replace(m[0], ""); } }
-  }
+  } }
   if (/会計|カイケイ|オアイソ|チェック/.test(s)) r.cmd = "checkout";
   else if (/取リ?消|トリケシ|キャンセル|ヤッパリナシ/.test(s)) r.cmd = "undo";
   const g = s.match(/(\d+)(?:名|人|メイ|ニン)(?!前|分|マエ|ブン)/);
@@ -484,10 +498,33 @@ function parseUtter(raw, defTable){
   return r;
 }
 
+function parseName(r, s, raw, setS){
+  // 開いている伝票の名前、登録済みのお客さん（名前・よみがな）の順に探す
+  const SUF = "(?:サン|サマ|様|チャン|クン)?";
+  const cands = Object.keys(D.open).map(t => ({t, n:normName(t)}));
+  for (const c of D.customers) for (const x of [c.name, c.kana]) if (x) { const o = openByCustomer(c.id); cands.push({t:o ? o.table : c.name, n:normName(x)}); }
+  cands.sort((a, b) => b.n.length - a.n.length);
+  for (const {t, n} of cands) {
+    if (!n) continue;
+    const m = s.match(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + SUF));
+    if (!m || (n.length < 2 && m[0] === n)) continue;
+    r.table = t; setS(s.replace(m[0], "")); return;
+  }
+  // 「佐藤さん、生2つ」のように初めての名前で始まるとき
+  const m = s.match(/^(.{1,10}?)(?:サン|サマ|様|チャン|クン)/);
+  if (m && !/^\d+$/.test(m[1])) {
+    const rm = String(raw || "").trim().match(/^(\S{1,10}?)\s*(?:さん|さま|様|ちゃん|くん)/);
+    r.table = rm ? rm[1] : m[1]; setS(s.slice(m[0].length));
+  }
+}
+
 /* ---------- ticket ops ---------- */
 function ticketTotal(t){ return t.lines.reduce((a, l) => a + l.price * l.qty, 0); }
 function openTicket(table, guests){
-  if (!D.open[table]) { D.open[table] = {id:tid(table), table, openedAt:Date.now(), lastAt:Date.now(), guests:0, customerId:null, lines:[]}; }
+  if (!D.open[table]) {
+    const cu = nameMode() ? custByName(table) : null;
+    D.open[table] = {id:tid(table), table, openedAt:Date.now(), lastAt:Date.now(), guests:0, customerId:cu ? cu.id : null, lines:[]};
+  }
   const t = D.open[table];
   if (guests) setGuests(t, guests);
   save(); return t;
@@ -507,6 +544,17 @@ function addLine(t, it, vi, qty, silent){
   if (!silent) t.lastAt = Date.now();
   lastAdded = l.id; return l;
 }
+function renameTicket(t, name){
+  name = String(name || "").trim();
+  if (!name || name === t.table) return true;
+  if (D.open[name]) { toast(callName(name) + "の伝票はもう開いています"); return false; }
+  const old = t.table;
+  delete D.open[old]; t.table = name; t.id = tid(name); D.open[name] = t;
+  if (!t.customerId) { const cu = custByName(name); if (cu) t.customerId = cu.id; }
+  undoStack.forEach(u => { if (u.table === old) u.table = name; });
+  if (curTable === old) curTable = name;
+  save(); return true;
+}
 let lastAdded = null, undoStack = [];
 
 /* ---------- views ---------- */
@@ -517,7 +565,7 @@ function renderToday(){
   const today = bizDate(Date.now());
   const closed = D.sales.filter(s => s.biz === today).reduce((a, s) => a + s.total, 0);
   const open = Object.values(D.open).reduce((a, t) => a + ticketTotal(t), 0);
-  $("#todaySum").innerHTML = `本日の売上<b>${yen(closed)}</b>${open ? `営業中の卓 ${yen(open)}` : ""}`;
+  $("#todaySum").innerHTML = `本日の売上<b>${yen(closed)}</b>${open ? `${nameMode() ? "お会計前" : "営業中の卓"} ${yen(open)}` : ""}`;
 }
 function banners(){
   let h = "";
@@ -531,15 +579,24 @@ function tableChips(t){
   if (!t.guests) c.push(`<span class="chip warn">人数未入力</span>`);
   if (!hasOtoshi(t)) c.push(`<span class="chip warn">${esc(D.settings.otoshiName)}なし</span>`);
   if (idle >= D.settings.idleMin) c.push(`<span class="chip warn">${idle}分注文なし</span>`);
-  if (t.customerId) { const cu = D.customers.find(x => x.id === t.customerId); if (cu) c.push(`<span class="chip sugi">${esc(cu.name)}さん</span>`); }
+  if (t.customerId) { const cu = D.customers.find(x => x.id === t.customerId); if (cu && !(nameMode() && normName(cu.name) === normName(t.table))) c.push(`<span class="chip sugi">${esc(cu.name)}さん</span>`); }
   return c.join("");
 }
+function busyCard(t){
+  return `<button class="tcard busy" data-act="showTicket" data-t="${esc(t.table)}"><span class="tn">${esc(nameMode() ? callName(t.table) : t.table)}</span>
+      <span class="amt num">${yen(ticketTotal(t))}</span><span class="small muted num">${t.guests || "–"}名・${hm(t.openedAt)}〜</span><span class="chips">${tableChips(t)}</span></button>`;
+}
+function viewNames(){
+  const list = Object.values(D.open).sort((a, b) => a.openedAt - b.openedAt);
+  const cards = `<button class="tcard empty" data-act="newGuest"><span class="tn">＋</span><span class="small">新しいお客様・タップで名前を入れる</span></button>` + list.map(busyCard).join("");
+  return `${banners()}<div class="row" style="margin-bottom:12px"><h2 class="grow">お客様</h2><span class="small muted">マイクで「田中さん、獺祭一合2つ」</span></div><div class="tables">${cards}</div>`;
+}
 function viewTables(){
+  if (nameMode()) return viewNames();
   const cards = D.tables.map(name => {
     const t = D.open[name];
     if (!t) return `<button class="tcard empty" data-act="openTable" data-t="${esc(name)}"><span class="tn">${esc(name)}</span><span class="small">空席・タップで案内</span></button>`;
-    return `<button class="tcard busy" data-act="showTicket" data-t="${esc(name)}"><span class="tn">${esc(name)}</span>
-      <span class="amt num">${yen(ticketTotal(t))}</span><span class="small muted num">${t.guests || "–"}名・${hm(t.openedAt)}〜</span><span class="chips">${tableChips(t)}</span></button>`;
+    return busyCard(t);
   }).join("");
   return `${banners()}<div class="row" style="margin-bottom:12px"><h2 class="grow">卓</h2><span class="small muted">マイクで「3番、獺祭一合2つ」</span></div><div class="tables">${cards}</div>`;
 }
@@ -562,8 +619,8 @@ function viewTicket(){
     : `<div class="empty-note">まだ注文がありません。マイクを押して話すか、下のメニューをタップしてください。</div>`;
   lastAdded = null;
   const quick = D.menu.filter(m => m.cat === curCat).map(m => `<button data-act="quickAdd" data-id="${m.id}">${esc(m.name)}<small class="num">${m.variants.map(v => (v.label ? esc(v.label) + " " : "") + yen(v.price)).join("／")}</small></button>`).join("");
-  return `<div class="tk-head"><button class="btn ghost sm" data-act="goTables">← 卓一覧</button></div>
-    <div class="tk-head"><span class="tn">${esc(t.table)}</span><span class="muted small num">${hm(t.openedAt)}から</span>
+  return `<div class="tk-head"><button class="btn ghost sm" data-act="goTables">← ${nameMode() ? "お客様一覧" : "卓一覧"}</button></div>
+    <div class="tk-head"><span class="tn">${esc(nameMode() ? callName(t.table) : t.table)}</span>${nameMode() ? `<button class="btn ghost sm" data-act="renameTicket">名前を変更</button>` : ""}<span class="muted small num">${hm(t.openedAt)}から</span>
       <span class="grow"></span><span class="small muted">人数</span>
       <div class="stepper"><button data-act="guests" data-d="-1" aria-label="人数を減らす">−</button><span class="num">${t.guests || "–"}名</span><button data-act="guests" data-d="1" aria-label="人数を増やす">＋</button></div></div>
     <div class="chips" style="margin-bottom:10px">${tableChips(t)}</div>
@@ -614,7 +671,7 @@ function viewSales(){
     <h3>支払い方法</h3><div class="kpis">${methods}</div>
     <h3>日本酒（銘柄別）</h3>${sakeRows ? `<div class="tbl-wrap"><table><thead><tr><th>銘柄</th><th class="r">杯数</th><th>内訳</th><th class="r">合数</th><th class="r">一升瓶換算</th><th class="r">売上</th></tr></thead><tbody>${sakeRows}</tbody></table></div>` : `<div class="empty-note">この日の日本酒の注文はまだありません。</div>`}
     <h3>品目別</h3>${itemRows ? `<div class="tbl-wrap"><table><thead><tr><th>品目</th><th class="r">数</th><th class="r">売上</th></tr></thead><tbody>${itemRows}</tbody></table></div>` : `<div class="empty-note">この日のお会計はまだありません。</div>`}
-    <h3>お会計の記録</h3>${rec ? `<div class="tbl-wrap"><table><thead><tr><th>時刻</th><th>卓</th><th>お客さん</th><th class="r">人数</th><th>支払い</th><th class="r">金額</th></tr></thead><tbody>${rec}</tbody></table></div>` : `<div class="empty-note">記録はありません。</div>`}
+    <h3>お会計の記録</h3>${rec ? `<div class="tbl-wrap"><table><thead><tr><th>時刻</th><th>${unitLabel()}</th><th>お客さん</th><th class="r">人数</th><th>支払い</th><th class="r">金額</th></tr></thead><tbody>${rec}</tbody></table></div>` : `<div class="empty-note">記録はありません。</div>`}
     <div class="row" style="margin-top:16px"><button class="btn" data-act="csvDay">この日をCSVで保存</button><button class="btn" data-act="csvAll">全期間をCSVで保存</button></div>
     <p class="small muted">深夜${D.settings.cutoff}時までのお会計は前日の売上に入ります（設定で変更できます）。</p>`;
 }
@@ -648,10 +705,11 @@ function viewMenu(){
     <p class="small muted" style="margin:0">「呼び方」に読みがなや略称を入れておくと、音声で聞き取りやすくなります。</p>
     ${groups || `<div class="empty-note">メニューがありません。</div>`}
     <h2 style="margin-top:28px">設定</h2>
-    <div class="field"><label for="setTables">卓・席の名前（カンマ区切り）</label><input id="setTables" value="${esc(D.tables.join(","))}"></div>
+    <div class="field"><label for="setMode">伝票の付け方</label><select id="setMode"><option value="name" ${nameMode() ? "selected" : ""}>お客様の名前で付ける</option><option value="table" ${nameMode() ? "" : "selected"}>卓番で付ける</option></select></div>
+    <div class="field" ${nameMode() ? "hidden" : ""}><label for="setTables">卓・席の名前（カンマ区切り）</label><input id="setTables" value="${esc(D.tables.join(","))}"></div>
     <div class="field"><label for="setOtoshi">お通しとして扱う品目</label><select id="setOtoshi"><option value="">なし</option>${D.menu.map(m => `<option ${m.name === s.otoshiName ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></div>
     <div class="field"><label><input type="checkbox" id="setAutoOtoshi" ${s.autoOtoshi ? "checked" : ""}> 人数を入れたらお通しを人数分自動で追加</label></div>
-    <div class="field"><label for="setIdle">注文がない卓をお知らせする時間（分）</label><input id="setIdle" type="number" min="5" value="${s.idleMin}"></div>
+    <div class="field"><label for="setIdle">注文がない伝票をお知らせする時間（分）</label><input id="setIdle" type="number" min="5" value="${s.idleMin}"></div>
     <div class="field"><label for="setCutoff">営業日の区切り（この時刻までは前日扱い）</label><input id="setCutoff" type="number" min="0" max="12" value="${s.cutoff}"></div>
     <div class="field"><label><input type="checkbox" id="setAuto" ${s.autoConfirm ? "checked" : ""}> 音声の注文を確認なしで自動追加（取り消し可能）</label></div>
     <div class="field"><label for="setSec">自動追加までの秒数</label><input id="setSec" type="number" min="1" max="15" value="${s.confirmSec}"></div>
@@ -667,6 +725,7 @@ function render(){
   renderToday();
   const map = {tables:viewTables, ticket:viewTicket, sales:viewSales, customers:viewCustomers, menu:viewMenu};
   $("#view").innerHTML = map[view]();
+  $("#tabTablesLabel").textContent = nameMode() ? "伝票" : "卓";
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", (b.dataset.tab === view || (view === "ticket" && b.dataset.tab === "tables")) ? "page" : "false"));
 }
 
@@ -702,10 +761,49 @@ function say(text){
 /* ---------- guests / open table ---------- */
 function guestsSheet(table, then){
   const btns = [1,2,3,4,5,6,7,8].map(n => `<button data-n="${n}">${n}</button>`).join("");
-  openSheet(`<h2>${esc(table)}　何名さまですか？</h2><div class="pad">${btns}</div><div class="acts"><button class="btn" data-x>やめる</button><button class="btn" data-later>人数はあとで</button></div>`, el => {
+  openSheet(`<h2>${esc(nameMode() ? callName(table) : table)}　何名さまですか？</h2><div class="pad">${btns}</div><div class="acts"><button class="btn" data-x>やめる</button><button class="btn" data-later>人数はあとで</button></div>`, el => {
     el.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { closeSheet(); openTicket(table, +b.dataset.n); then && then(); });
     $("[data-x]", el).onclick = closeSheet;
     $("[data-later]", el).onclick = () => { closeSheet(); openTicket(table, 0); then && then(); };
+  });
+}
+
+function newGuestSheet(){
+  let custId = null;
+  const btns = [1,2,3,4,5,6,7,8].map(n => `<button data-n="${n}">${n}</button>`).join("");
+  const draw = q => {
+    const nq = normName(q);
+    return D.customers.filter(c => !openByCustomer(c.id) && (!nq || normName(c.name + (c.kana || "")).includes(nq) || normName(c.kana || "").includes(nq))).slice(0, 6)
+      .map(c => `<button class="btn sm" data-c="${c.id}">${esc(c.name)}さん</button>`).join("");
+  };
+  openSheet(`<h2>新しいお客様</h2>
+    <div class="field" style="margin-top:0"><label for="ngName">お名前</label><input id="ngName" placeholder="例：田中" autocomplete="off"></div>
+    <div class="row" id="ngList" style="margin-top:8px">${draw("")}</div>
+    <h3>何名さまですか？</h3><div class="pad">${btns}</div>
+    <div class="acts"><button class="btn" data-x>やめる</button><button class="btn" data-later>人数はあとで</button></div>`, el => {
+    const q = $("#ngName", el), L = $("#ngList", el);
+    const bind = () => L.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const c = D.customers.find(x => x.id === b.dataset.c); q.value = c.name; custId = c.id; L.innerHTML = ""; });
+    q.oninput = () => { custId = null; L.innerHTML = draw(q.value); bind(); };
+    bind();
+    const done = n => {
+      const name = stripHonor(q.value);
+      if (!name) { q.focus(); toast("お名前を入れてください"); return; }
+      if (D.open[name]) { closeSheet(); go("ticket", name); toast(callName(name) + "の伝票はもう開いています"); return; }
+      closeSheet(); const t = openTicket(name, n); if (custId) { t.customerId = custId; save(); } go("ticket", name);
+    };
+    el.querySelectorAll("[data-n]").forEach(b => b.onclick = () => done(+b.dataset.n));
+    $("[data-later]", el).onclick = () => done(0);
+    $("[data-x]", el).onclick = closeSheet;
+    setTimeout(() => q.focus(), 50);
+  });
+}
+function renameSheet(t){
+  openSheet(`<h2>名前を変更</h2><div class="field" style="margin-top:0"><label for="rnName">お名前</label><input id="rnName" value="${esc(t.table)}" autocomplete="off"></div>
+    <div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok>変更</button></div>`, el => {
+    $("[data-x]", el).onclick = closeSheet;
+    const ok = () => { const n = stripHonor($("#rnName", el).value); if (!n) { toast("お名前を入れてください"); return; } if (renameTicket(t, n)) { closeSheet(); render(); } };
+    $("[data-ok]", el).onclick = ok;
+    $("#rnName", el).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); ok(); } };
   });
 }
 
@@ -723,6 +821,11 @@ function stopCountdown(el){ clearTimeout(cdTimer); cdTimer = null; const i = el 
 function previewSheet(p){
   pending = p;
   const tables = D.tables.map(t => `<option ${t === p.table ? "selected" : ""}>${esc(t)}</option>`).join("");
+  const names = [...new Set([...Object.keys(D.open), ...D.customers.map(c => c.name)])].map(n => `<option value="${esc(n)}">`).join("");
+  const isNew = nameMode() && p.table && !D.open[p.table];
+  const who = nameMode()
+    ? `<label class="small muted" for="pvName">お名前</label><input id="pvName" class="grow" list="pvNames" value="${esc(p.table || "")}" placeholder="お名前を入れてください" autocomplete="off" style="border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px;min-height:42px"><datalist id="pvNames">${names}</datalist>${isNew ? `<span class="chip warn">新しい伝票</span>` : ""}`
+    : `<label class="small muted" for="pvTable">卓</label><select id="pvTable" class="grow" style="border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px;min-height:42px"><option value="">卓を選んでください</option>${tables}</select>`;
   const rows = p.lines.map((l, k) => `<div class="pv"><b class="grow">${esc(l.it.name)}</b>
       ${l.it.variants.length > 1 ? `<select data-k="${k}" data-f="vi">${l.it.variants.map((v, i) => `<option value="${i}" ${i === l.vi ? "selected" : ""}>${esc(v.label)} ${yen(v.price)}</option>`).join("")}</select>` : `<span class="small muted num">${yen(l.it.variants[0].price)}</span>`}
       <div class="stepper"><button data-k="${k}" data-q="-1">−</button><span class="num">${l.qty}</span><button data-k="${k}" data-q="1">＋</button></div></div>`).join("");
@@ -730,14 +833,15 @@ function previewSheet(p){
   const nothing = !p.lines.length && !p.sugg.length && p.cmd == null && p.guests == null;
   openSheet(`<h2>注文の確認</h2>
     ${p.raw ? `<div class="raw">聞き取り：「${esc(p.raw)}」</div>` : ""}
-    <div class="row"><label class="small muted" for="pvTable">卓</label><select id="pvTable" class="grow" style="border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px;min-height:42px"><option value="">卓を選んでください</option>${tables}</select>
+    <div class="row">${who}
       ${p.guests != null ? `<span class="chip sugi">${p.guests}名</span>` : ""}</div>
     ${rows}${sugg}${nothing ? `<p class="muted">メニュー名が見つかりませんでした。もう一度話すか、文字で入力してください。</p>` : ""}
-    <div class="field"><label for="pvText">文字で入力・言い直し</label><div class="row"><input id="pvText" class="grow" placeholder="例：3番 獺祭 一合 2つ 唐揚げ" style="border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px"><button class="btn sm" data-reparse>読み取る</button></div></div>
+    <div class="field"><label for="pvText">文字で入力・言い直し</label><div class="row"><input id="pvText" class="grow" placeholder="${nameMode() ? "例：田中さん 獺祭 一合 2つ 唐揚げ" : "例：3番 獺祭 一合 2つ 唐揚げ"}" style="border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px"><button class="btn sm" data-reparse>読み取る</button></div></div>
     <div class="countdown" ${D.settings.autoConfirm && p.lines.length && p.table ? "" : "hidden"}><i></i></div>
     <div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok>${p.lines.length ? "追加する" : (p.cmd === "checkout" ? "お会計へ" : "決定")}</button></div>`, el => {
-    const tsel = $("#pvTable", el);
-    tsel.onchange = () => { p.table = tsel.value || null; stopCountdown(el); };
+    const tsel = $("#pvTable", el), nin = $("#pvName", el);
+    if (tsel) tsel.onchange = () => { p.table = tsel.value || null; stopCountdown(el); };
+    if (nin) { nin.oninput = () => { p.table = stripHonor(nin.value) || null; stopCountdown(el); }; nin.onfocus = () => stopCountdown(el); }
     el.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { const l = p.lines[+b.dataset.k]; l.qty = Math.max(0, l.qty + +b.dataset.q); if (!l.qty) p.lines.splice(+b.dataset.k, 1); stopCountdown(); previewSheet(p); });
     el.querySelectorAll("select[data-f]").forEach(s => s.onchange = () => { p.lines[+s.dataset.k].vi = +s.value; stopCountdown(el); });
     el.querySelectorAll("[data-sg]").forEach(b => b.onclick = () => { const it = D.menu.find(m => m.id === b.dataset.sg); p.lines.push({it, vi:0, qty:1}); p.sugg = []; stopCountdown(); previewSheet(p); });
@@ -756,7 +860,7 @@ function previewSheet(p){
 }
 function commit(p){
   clearTimeout(cdTimer); cdTimer = null;
-  if (!p.table) { toast("卓を選んでください"); return; }
+  if (!p.table) { toast(nameMode() ? "お名前を入れてください" : "卓を選んでください"); return; }
   closeSheet(); pending = null;
   const existed = !!D.open[p.table];
   const t = openTicket(p.table, 0);
@@ -769,8 +873,9 @@ function commit(p){
   const desc = p.lines.map(l => { const v = l.it.variants[l.vi]; return `${shortName(l.it)}${v && v.label ? " " + v.label : ""} ${l.qty}つ`; }).join("、");
   if (p.cmd === "checkout" && !p.lines.length) { go("ticket", p.table); checkoutSheet(); return; }
   if (view === "ticket" || view === "tables") { if (view === "ticket") curTable = p.table; render(); }
-  if (desc) { toast(`${p.table}：${desc}を追加`, undoLast); say(`${p.table}${/^\d+$/.test(p.table) ? "番" : ""}、${desc}、追加しました`).then(resumeHF); }
-  else if (p.guests != null) { toast(`${p.table}：${p.guests}名で受付`); render(); resumeHF(); }
+  const who = nameMode() ? callName(p.table) : p.table;
+  if (desc) { toast(`${who}：${desc}を追加`, undoLast); say(`${callName(p.table)}、${desc}、追加しました`).then(resumeHF); }
+  else if (p.guests != null) { toast(`${who}：${p.guests}名で受付`); render(); resumeHF(); }
   else resumeHF();
 }
 function shortName(it){ return (it.alias && it.alias[0] && it.alias[0].length < it.name.length) ? it.alias[0] : it.name; }
@@ -842,8 +947,9 @@ function custPicker(t){
     const list = D.customers.filter(c => !nq || norm(c.name + (c.kana || "") + (c.note || "")).includes(nq)).slice(0, 30);
     return list.map(c => { const st = custStats(c.id); return `<button data-c="${c.id}"><div class="grow"><b>${esc(c.name)}</b><div class="small muted">${st.visits ? `来店${st.visits}回・前回 ${dateLabel(st.last)} ${yen(st.lastTotal)}` : "来店記録なし"}</div></div></button>`; }).join("");
   };
-  openSheet(`<h2>お客さんを選ぶ</h2><div class="field" style="margin-top:0"><input id="cpQ" type="search" placeholder="名前で探す・新しく登録"></div>
-    <div class="list" id="cpList" style="margin-top:10px">${draw("")}</div>
+  const pre = nameMode() && !t.customerId ? stripHonor(t.table) : "";
+  openSheet(`<h2>お客さんを選ぶ</h2><div class="field" style="margin-top:0"><input id="cpQ" type="search" placeholder="名前で探す・新しく登録" value="${esc(pre)}"></div>
+    <div class="list" id="cpList" style="margin-top:10px">${draw(pre)}</div>
     <div class="acts">${t.customerId ? `<button class="btn" data-clear>外す</button>` : ""}<button class="btn" data-x>閉じる</button><button class="btn pri" data-new>この名前で新規登録</button></div>`, el => {
     const q = $("#cpQ", el), L = $("#cpList", el);
     const bind = () => L.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { t.customerId = b.dataset.c; save(); closeSheet(); render(); });
@@ -895,7 +1001,7 @@ function checkoutSheet(){
     const per = Math.ceil(total / Math.max(1, guests));
     const per100 = Math.ceil(total / Math.max(1, guests) / 100) * 100;
     const change = recv !== "" ? +recv - total : null;
-    return `<h2>お会計　${esc(t.table)}</h2>
+    return `<h2>お会計　${esc(nameMode() ? callName(t.table) : t.table)}</h2>
       <div class="bill"><span class="muted">小計（${t.lines.reduce((a, l) => a + l.qty, 0)}点）</span><span class="num">${yen(sub)}</span>
       ${disc ? `<span class="muted">値引き</span><span class="num">−${yen(disc)}</span>` : ""}
       <span style="align-self:end;font-weight:700">合計（税込）</span><span class="big num">${yen(total)}</span></div>
@@ -918,7 +1024,7 @@ function checkoutSheet(){
       const now = Date.now();
       const sale = Object.assign({}, t, {id:uid(), lines:t.lines.map(l => Object.assign({}, l)), subtotal:sub, discount:disc, total:Math.max(0, sub - disc), method, guests:t.guests || guests, closedAt:now, biz:bizDate(now), paidAt:method === "ツケ" ? null : now});
       D.sales.push(sale); delete D.open[t.table]; undoStack = undoStack.filter(u => u.table !== t.table);
-      save(); closeSheet(); go("tables"); toast(`${t.table}　${yen(sale.total)}　お会計しました`);
+      save(); closeSheet(); go("tables"); toast(`${nameMode() ? callName(t.table) : t.table}　${yen(sale.total)}　お会計しました`);
     };
   };
   const redraw = () => { const el = $(".sheet"); if (!el) return; el.innerHTML = draw(); mount(el); };
@@ -935,7 +1041,7 @@ function saleSheet(s){
     $("[data-x]", el).onclick = closeSheet;
     $("[data-del]", el).onclick = () => confirmSheet("記録を消しますか？", "売上からこのお会計を取り除きます。元に戻せません。", "消す", () => { D.sales = D.sales.filter(x => x !== s); save(); render(); });
     $("[data-reopen]", el).onclick = () => {
-      if (D.open[s.table]) { toast(s.table + "は使用中です。先にその伝票を閉じてください"); return; }
+      if (D.open[s.table]) { toast((nameMode() ? callName(s.table) + "の伝票" : s.table) + "は使用中です。先にその伝票を閉じてください"); return; }
       D.sales = D.sales.filter(x => x !== s);
       D.open[s.table] = {id:tid(s.table), table:s.table, openedAt:s.openedAt, lastAt:Date.now(), guests:s.guests, customerId:s.customerId, lines:s.lines};
       save(); closeSheet(); go("ticket", s.table); toast("伝票に戻しました。直してからもう一度お会計してください");
@@ -983,7 +1089,7 @@ async function saveFile(filename, text, type){
 }
 function csv(sales){
   const q = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const rows = [["営業日","お会計時刻","卓","お客さん","人数","支払い","品目","量","単価","数量","金額","伝票合計","値引き"]];
+  const rows = [["営業日","お会計時刻",unitLabel(),"お客さん","人数","支払い","品目","量","単価","数量","金額","伝票合計","値引き"]];
   for (const s of sales) { const cu = s.customerId && D.customers.find(c => c.id === s.customerId);
     for (const l of s.lines) rows.push([s.biz, new Date(s.closedAt).toLocaleString("ja-JP"), s.table, cu ? cu.name : "", s.guests || "", s.method, l.name, l.variant, l.price, l.qty, l.price * l.qty, s.total, s.discount || 0]); }
   return "﻿" + rows.map(r => r.map(q).join(",")).join("\r\n");
@@ -997,6 +1103,8 @@ document.addEventListener("click", e => {
   const a = b.dataset.act;
   if (a === "openTable") guestsSheet(b.dataset.t, () => go("ticket", b.dataset.t));
   else if (a === "showTicket") go("ticket", b.dataset.t);
+  else if (a === "newGuest") newGuestSheet();
+  else if (a === "renameTicket") renameSheet(D.open[curTable]);
   else if (a === "goTables") go("tables");
   else if (a === "goMenu") go("menu");
   else if (a === "guests") { const t = D.open[curTable]; setGuests(t, (t.guests || 0) + +b.dataset.d); save(); render(); }
@@ -1007,7 +1115,7 @@ document.addEventListener("click", e => {
     it.variants.length > 1 ? variantSheet(it, add) : add(0); }
   else if (a === "pickCust") custPicker(D.open[curTable]);
   else if (a === "checkout") checkoutSheet();
-  else if (a === "discard") confirmSheet("伝票を消しますか？", esc(curTable) + "の注文をすべて消します。売上には入りません。", "消す", () => { delete D.open[curTable]; save(); go("tables"); });
+  else if (a === "discard") confirmSheet("伝票を消しますか？", esc(nameMode() ? callName(curTable) : curTable) + "の注文をすべて消します。売上には入りません。", "消す", () => { delete D.open[curTable]; save(); go("tables"); });
   else if (a === "salesShift") { salesDate = shiftDate(salesDate, +b.dataset.d); render(); }
   else if (a === "salesDate") { salesDate = b.dataset.d; render(); }
   else if (a === "showSale") saleSheet(D.sales.find(s => s.id === b.dataset.id));
@@ -1018,6 +1126,9 @@ document.addEventListener("click", e => {
   else if (a === "editItem") itemSheet(D.menu.find(m => m.id === b.dataset.id) || null);
   else if (a === "saveSettings") {
     const s = D.settings;
+    const mode = $("#setMode").value === "table" ? "table" : "name";
+    if (mode !== (s.mode || "name") && Object.keys(D.open).length) { toast("開いている伝票をすべてお会計してから、付け方を切り替えてください"); return; }
+    s.mode = mode;
     const tables = $("#setTables").value.split(/[,、，]/).map(x => x.trim()).filter(Boolean);
     if (tables.length) D.tables = [...new Set(tables)];
     s.otoshiName = $("#setOtoshi").value; s.autoOtoshi = $("#setAutoOtoshi").checked;
