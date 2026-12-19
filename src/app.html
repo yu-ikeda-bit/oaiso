@@ -1277,6 +1277,8 @@ function checkoutSheet(){
     const r = $("#coRecv", el); if (r) r.onchange = e => { recv = e.target.value; redraw(); };
     $("[data-ok]", el).onclick = () => {
       const now = Date.now();
+      /* 名前で付けた伝票は、お客さんの登録がなくても自動で登録・ひも付けして、来店履歴と酒めぐりに残す */
+      if (nameMode() && !t.customerId) { const nm = stripHonor(t.table); if (nm) { let cu = custByName(nm); if (!cu) { cu = {id:uid(), name:nm, kana:"", note:"", createdAt:now}; D.customers.push(cu); } t.customerId = cu.id; } }
       const sale = Object.assign({}, t, {id:uid(), lines:t.lines.map(l => Object.assign({}, l)), subtotal:sub, discount:disc, total:Math.max(0, sub - disc), method, guests:t.guests || guests, closedAt:now, biz:bizDate(now), paidAt:method === "ツケ" ? null : now});
       D.sales.push(sale); delete D.open[t.table]; undoStack = undoStack.filter(u => u.table !== t.table);
       save(); closeSheet(); go("tables"); const news = sakeNews(t.customerId, sale); const cu = news && D.customers.find(c => c.id === t.customerId);
