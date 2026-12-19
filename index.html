@@ -215,6 +215,22 @@ tr.click{cursor:pointer}
 .bigcard.r3 .sc-rank{background:#c49a2c;color:#fff}
 .bigcard.r3 .bc-shape path{fill:#b8861b}
 .kpi b small{font-size:14px;opacity:.8}
+.scard .sc-art{flex:1;width:100%;min-height:0;padding:18px 2px 4px;display:flex;justify-content:center}
+.bigcard .bc-art{flex:1;width:100%;min-height:0;padding:6px 0 10px;display:flex;justify-content:center}
+.label{height:100%;aspect-ratio:5/7;max-width:100%;border-radius:6px;overflow:hidden;position:relative;flex:none}
+.label.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.label.gen{background:#f5efe0 radial-gradient(circle at 30% 20%,rgba(255,255,255,.7),transparent 60%);color:#1d1a16;border:1px solid #d8ccb0;
+  box-shadow:inset 0 0 0 3px #f5efe0,inset 0 0 0 4px var(--tone);display:flex;flex-direction:row-reverse;align-items:center;justify-content:center;gap:2px;padding:10% 6% 18%;container-type:size}
+.label.gen .lb-wm{position:absolute;inset:18% 12%;opacity:.09;display:grid;place-items:center}
+.label.gen .lb-wm svg{width:100%;height:100%}
+.label.gen .lb-wm path{fill:var(--tone)}
+.label.gen .lb-brand{writing-mode:vertical-rl;font-family:var(--f-disp);font-weight:700;font-size:calc(var(--fs) * min(52cqw, 27cqh));line-height:1;letter-spacing:.04em;position:relative;white-space:nowrap}
+.label.gen .lb-sub{writing-mode:vertical-rl;font-size:min(10cqw, 7cqh);line-height:1.1;color:#4b443a;position:relative;max-height:70cqh;overflow:hidden;text-orientation:mixed}
+.label.gen .lb-seal{position:absolute;left:7%;bottom:6%;background:#b3261e;color:#fff;font-family:var(--f-disp);font-size:min(9cqw, 6.5cqh);line-height:1.05;padding:2px 3px;border-radius:2px;writing-mode:vertical-rl}
+.label.gen .lb-brew{position:absolute;right:7%;bottom:5%;font-size:min(7cqw, 5cqh);color:#4b443a;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.label.gen::before{content:"";position:absolute;left:0;right:0;top:0;height:6%;background:var(--tone)}
+.lbl-prev{width:54px;height:76px;border:1px dashed var(--line);border-radius:6px;display:grid;place-items:center;overflow:hidden;background:var(--bg)}
+.lbl-prev img{width:100%;height:100%;object-fit:cover}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 
@@ -411,12 +427,29 @@ function prefShape(n){
   const m = Math.max(p[3], p[4]) * 0.08;
   return `<svg viewBox="${p[1] - m} ${p[2] - m} ${p[3] + 2 * m} ${p[4] + 2 * m}" aria-hidden="true"><path d="${p[0]}"/></svg>`;
 }
+/* ボトルのラベル：写真があれば写真、なければ和紙のラベル風に自動で描く */
+function brandSplit(name){
+  const n = String(name || "").trim();
+  for (const [nk, k] of SAKE_KEYS) if (norm(n).startsWith(nk) && n.startsWith(k)) return [k, n.slice(k.length).trim()];
+  const m = n.match(/^(\S+)\s+(.+)$/); return m ? [m[1], m[2]] : [n, ""];
+}
+const LABEL_TONES = ["#2f4a6b","#7a2e2a","#3f5a2c","#5b3f6b","#8a5a1c","#1f5a5a","#4a4a4a"];
+function labelArt(c, big){
+  const it = c.itemId && D.menu.find(m => m.id === c.itemId);
+  if (it && it.label) return `<div class="label photo"><img src="${esc(it.label)}" alt="${esc(c.name)}のラベル"></div>`;
+  const [brand, sub] = brandSplit(c.name);
+  const tone = LABEL_TONES[(c.pref || 0) % LABEL_TONES.length];
+  const fs = brand.length <= 2 ? 1 : brand.length <= 3 ? .86 : brand.length <= 4 ? .72 : .58;
+  return `<div class="label gen${big ? " big" : ""}" style="--tone:${tone};--fs:${fs}"><div class="lb-wm">${prefShape(c.pref)}</div>
+    <div class="lb-brand">${esc(brand)}</div>${sub ? `<div class="lb-sub">${esc(sub)}</div>` : ""}
+    <div class="lb-seal">${esc(PREFS[c.pref] || "")}</div>${c.brewery ? `<div class="lb-brew">${esc(c.brewery)}</div>` : ""}</div>`;
+}
 function sakeCard(c, opts){
   opts = opts || {};
   if (opts.locked) return `<div class="scard locked" aria-label="まだ飲んでいないお酒"><div class="sc-shape">${prefShape(c.pref)}</div><div class="sc-pref">${esc(prefFull(c.pref))}</div><div class="sc-name">？？？</div></div>`;
   const r = RANKS[c.rank];
   return `<button class="scard ${r.cls}" data-card="${esc(c.key)}"><span class="sc-no num">No.${String(c.no).padStart(3, "0")}</span><span class="sc-rank">${r.label}</span>
-    <div class="sc-shape">${prefShape(c.pref)}</div><div class="sc-pref">${esc(prefFull(c.pref))}</div><div class="sc-name">${esc(c.name)}</div><div class="sc-meta num">${c.cups}杯</div></button>`;
+    <div class="sc-art">${labelArt(c)}</div><div class="sc-name">${esc(c.name)}</div><div class="sc-meta num">${esc(PREFS[c.pref])}・${c.cups}杯</div></button>`;
 }
 function menuOrigins(){ return D.menu.map(m => ({m, o:originOf(m)})).filter(x => x.o); }
 function sakeSheet(cu, sel){
@@ -448,7 +481,7 @@ function cardSheet(cu, c){
   const r = RANKS[c.rank];
   const next = c.rank === 1 ? `あと${3 - c.cups}杯で「なじみ」` : c.rank === 2 ? `あと${10 - c.cups}杯で「殿堂入り」` : "最高ランクです";
   openSheet(`<div class="bigcard ${r.cls}"><div class="bc-top"><span class="num">No.${String(c.no).padStart(3, "0")}</span><span class="sc-rank">${r.label}</span></div>
-      <div class="bc-shape">${prefShape(c.pref)}</div>
+      <div class="bc-art">${labelArt(c, true)}</div>
       <div class="bc-name">${esc(c.name)}</div>
       <div class="bc-sub">${esc(prefFull(c.pref))}${c.brewery ? "・" + esc(c.brewery) : ""}</div>
       <dl class="bc-stats"><div><dt>飲んだ杯数</dt><dd class="num">${c.cups}杯</dd></div>${c.go ? `<div><dt>合計</dt><dd class="num">${Math.round(c.go * 10) / 10}合</dd></div>` : ""}<div><dt>はじめて</dt><dd>${dateLabel(c.firstBiz)}</dd></div><div><dt>最近</dt><dd>${dateLabel(c.lastBiz)}</dd></div></dl>
@@ -1287,6 +1320,21 @@ function saleSheet(s){
 }
 
 /* ---------- menu editing ---------- */
+/* ラベル写真は縦長に切り抜いて小さくしてから保存する（端末とクラウドの容量を食わないように） */
+function shrinkPhoto(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const W = 300, H = 420, r = W / H; let sw = img.naturalWidth, sh = img.naturalHeight, sx = 0, sy = 0;
+      if (sw / sh > r) { const w = sh * r; sx = (sw - w) / 2; sw = w; } else { const h = sw / r; sy = (sh - h) / 2; sh = h; }
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      cv.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, W, H); URL.revokeObjectURL(url);
+      res(cv.toDataURL("image/jpeg", 0.72));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(); };
+    img.src = url;
+  });
+}
 function autoLabel(it){
   const g = it && guessSake([it.name, ...(it.alias || [])]);
   return g ? `自動：${prefFull(g.pref)}（銘柄から判定）` : "自動（銘柄から判定できません）";
@@ -1301,10 +1349,18 @@ function itemSheet(it){
     <div class="field"><label for="miA">呼び方（読みがな・略称をカンマ区切りで）</label><input id="miA" value="${esc(it ? (it.alias || []).join("、") : "")}" placeholder="例：獺祭、だっさい"></div>
     <div class="field"><label for="miP">産地（酒めぐりの地図に入ります）</label><select id="miP"><option value="">${esc(autoLabel(it))}</option><option value="0" ${it && it.pref === 0 ? "selected" : ""}>地図に入れない</option>${PREFS.map((p, i) => i ? `<option value="${i}" ${it && +it.pref === i ? "selected" : ""}>${prefFull(i)}</option>` : "").join("")}</select></div>
     <div class="field"><label for="miB">蔵元（カードに表示されます）</label><input id="miB" value="${esc(it ? it.brewery || "" : "")}" placeholder="${esc((it && (originOf(it) || {}).brewery) || "例：旭酒造")}"></div>
+    <div class="field"><label>ボトルのラベル写真（お酒カードの絵になります）</label><div class="row"><div class="lbl-prev" id="miLP"></div>
+      <label class="btn sm" for="miL" style="display:inline-flex;align-items:center">写真を撮る・選ぶ</label><input type="file" id="miL" accept="image/*" capture="environment" hidden>
+      <button class="btn sm ghost" type="button" id="miLX">写真を外す</button></div><span class="small muted">写真がないときは、ラベル風の絵を自動で作ります。</span></div>
     <div class="field"><label for="miV">値段（1行に「量 値段」。量がなければ値段だけ）</label><textarea id="miV" rows="4" placeholder="一合 1400&#10;半合 750&#10;グラス 800">${esc(vtext)}</textarea></div>
     <p class="small muted">一合・半合・グラスと書くと、売上画面で合数と一升瓶の何本分かを計算します。</p>
     <div class="acts">${isNew ? "" : `<button class="btn danger" data-del>削除</button>`}<button class="btn" data-x>やめる</button><button class="btn pri" data-ok>保存</button></div>`, el => {
     $("[data-x]", el).onclick = closeSheet;
+    let photo = it ? it.label || "" : "";
+    const showPhoto = () => { $("#miLP", el).innerHTML = photo ? `<img src="${esc(photo)}" alt="">` : `<span class="small muted">なし</span>`; $("#miLX", el).hidden = !photo; };
+    showPhoto();
+    $("#miL", el).onchange = e => { const f = e.target.files[0]; if (!f) return; shrinkPhoto(f).then(d => { photo = d; showPhoto(); }, () => toast("この写真は読み込めません")); };
+    $("#miLX", el).onclick = () => { photo = ""; showPhoto(); };
     const relabel = () => { const g = guessSake([$("#miN", el).value, ...$("#miA", el).value.split(/[,、，]/)]); $("#miP", el).options[0].textContent = g ? `自動：${prefFull(g.pref)}（銘柄から判定）` : "自動（銘柄から判定できません）"; $("#miB", el).placeholder = g ? g.brewery : "例：旭酒造"; };
     $("#miN", el).addEventListener("input", relabel); $("#miA", el).addEventListener("input", relabel);
     $("[data-ok]", el).onclick = () => {
@@ -1319,6 +1375,7 @@ function itemSheet(it){
       Object.assign(o, {name, cat:$("#miC", el).value.trim() || "その他", alias, variants});
       const pv = $("#miP", el).value; if (pv === "") delete o.pref; else o.pref = +pv;
       const bv = $("#miB", el).value.trim(); if (bv) o.brewery = bv; else delete o.brewery;
+      if (photo) o.label = photo; else delete o.label;
       if (isNew) D.menu.push(o);
       D.sampleMenu = false; buildIndex(); save(); closeSheet(); render();
     };
