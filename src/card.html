@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#24466e">
+<meta name="apple-mobile-web-app-title" content="酒めぐり">
+<title>酒めぐり</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>/*@css*/
+/* お客さん用のページ */
+body{margin:0}[hidden]{display:none!important}
+.cpage{max-width:640px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(32px + env(safe-area-inset-bottom,0px))}
+.cpage h1{font-family:var(--f-disp);font-size:26px;margin:0 0 12px;text-wrap:balance}
+.cpage .wait{padding:30vh 0 0;text-align:center;color:var(--muted)}
+</style>
+</head><body>
+<main class="cpage" id="page"><p class="wait">読み込んでいます…</p></main>
+<div id="sheetRoot"></div>
+<script>
+(function(){
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+/*@shared*/
+/* 写真は1枚ずつ別に届く。品目のid → 画像 */
+const photos = {};
+function findItem(id){ return photos[id] ? {label:photos[id].label} : null; }
+const token = location.hash.slice(1);
+let page = null, sel = null;
+const wait = msg => { $("#page").innerHTML = `<p class="wait">${esc(msg)}</p>`; };
+/* 届いた中身は形を確かめてから使う */
+const day = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "2000-01-01";
+function tidy(d){
+  const cards = (Array.isArray(d.cards) ? d.cards : []).map(c => ({key:String(c.key), itemId:String(c.itemId || ""), no:+c.no || 0, name:String(c.name || ""), pref:Math.trunc(+c.pref) || 0, brewery:String(c.brewery || ""),
+    cups:+c.cups || 0, go:+c.go || 0, firstBiz:day(c.firstBiz), lastBiz:day(c.lastBiz), rank:Math.min(3, Math.max(1, Math.trunc(+c.rank) || 1)), ph:String(c.ph || "")})).filter(c => c.pref >= 1 && c.pref <= 47);
+  return {name:String(d.name || ""), cards};
+}
+function draw(){
+  const fill = {}; for (const c of page.cards) fill[c.pref] = (fill[c.pref] || 0) + 1;
+  const here = sel ? page.cards.filter(c => c.pref === sel) : [];
+  document.title = `${page.name}さんの酒めぐり`;
+  $("#page").innerHTML = `<h1>${esc(page.name)}さんの酒めぐり</h1>
+    <div class="kpis"><div class="kpi main"><span>制覇した都道府県</span><b class="num">${Object.keys(fill).length}<small> / 47</small></b></div><div class="kpi"><span>集めたカード</span><b class="num">${page.cards.length}枚</b></div></div>
+    <div class="mapwrap">${jpMapSvg(fill, {sel})}</div>
+    <p class="small muted" style="margin:4px 0 0;text-align:center">${sel ? `<b>${esc(prefFull(sel))}</b>：${here.length ? here.map(c => esc(c.name)).join("、") : "まだ飲んでいません"}` : "県を押すと、そこで飲んだお酒が見られます。"}</p>
+    <h3>お酒カード</h3>
+    ${page.cards.length ? `<div class="cards">${page.cards.map(c => sakeCard(c)).join("")}</div>` : `<div class="empty-note">お会計をすると、飲んだお酒がここに増えていきます。</div>`}
+    <p class="small muted">3杯で「なじみ」、10杯で「殿堂入り」になります。ブックマークやホーム画面に追加しておくと、いつでも見られます。</p>`;
+  document.querySelectorAll(".jpmap path").forEach(p => p.onclick = () => { const n = +p.dataset.pref; sel = n === sel ? null : n; draw(); });
+  document.querySelectorAll("[data-card]").forEach(b => b.onclick = () => open(page.cards.find(c => c.key === b.dataset.card)));
+}
+function close(){ $("#sheetRoot").innerHTML = ""; }
+function open(c){
+  if (!c) return;
+  $("#sheetRoot").innerHTML = `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true">${bigCard(c, page.name)}<div class="acts"><button class="btn pri" data-x>閉じる</button></div></div></div>`;
+  $("[data-x]").onclick = close; $(".scrim").onclick = e => { if (e.target === e.currentTarget) close(); };
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+window.addEventListener("hashchange", () => location.reload());
+async function loadPhotos(col){
+  const need = page.cards.filter(c => c.ph && c.itemId && !(photos[c.itemId] && photos[c.itemId].h === c.ph));
+  await Promise.all(need.map(async c => {
+    const ref = col("menu").doc(c.itemId); let d = null;
+    try { d = (await ref.get({source:"cache"})).data(); } catch(e){}
+    if (!d || d.h !== c.ph) try { d = (await ref.get()).data() || d; } catch(e){}
+    if (d && /^data:image\/(jpeg|png|webp);base64,/.test(d.label)) photos[c.itemId] = {h:c.ph, label:d.label};
+  }));
+  if (need.length) draw();
+}
+async function start(){
+  if (!/^[0-9a-f]{32}$/.test(token)) { wait("リンクが正しくないようです。お店でもう一度QRを読み取ってください。"); return; }
+  const b = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
+  await loadScript(b + "firebase-app-compat.js"); await Promise.all([loadScript(b + "firebase-auth-compat.js"), loadScript(b + "firebase-firestore-compat.js")]);
+  firebase.initializeApp(FIREBASE_CONFIG);
+  const db = firebase.firestore();
+  try { await db.enablePersistence({synchronizeTabs:true}); } catch(e){}
+  await new Promise((res, rej) => { const off = firebase.auth().onAuthStateChanged(u => { off(); if (u) res(); else firebase.auth().signInAnonymously().then(res, rej); }, rej); });
+  const col = c => db.collection("shops").doc(token).collection(c);
+  col("config").doc("card").onSnapshot({includeMetadataChanges:true}, s => {
+    if (s.exists) { page = tidy(s.data()); draw(); loadPhotos(col).catch(e => console.error(e)); return; }
+    if (s.metadata.fromCache) { if (!navigator.onLine) wait("電波のある所で開き直してください。"); return; }
+    page = null; close(); wait("このページは今は見られません。お店でもう一度QRを読み取ってください。");
+  }, fail);
+}
+function fail(e){ console.error(e); if (!page) wait("読み込めませんでした。電波のある所で開き直してください。"); }
+start().catch(fail);
+})();
+</script>
+</body></html>

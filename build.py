@@ -1,4 +1,4 @@
-import pathlib
+import pathlib, re
 root = pathlib.Path(__file__).parent
 frag = (root/'src/app.html').read_text()
 head = '''<!doctype html>
@@ -16,4 +16,9 @@ head = '''<!doctype html>
 </head><body>
 '''
 (root/'index.html').write_text(head + frag + '\n</body></html>\n')
+# お客さん用のページ：src/app.html の /*@card*/〜/*@end*/ とスタイルを共用する
+css = re.search(r'<style>(.*?)</style>', frag, re.S).group(1)
+shared = '\n'.join(re.findall(r'/\*@card\*/(.*?)/\*@end\*/', frag, re.S))
+card = (root/'src/card.html').read_text()
+(root/'card.html').write_text(card.replace('/*@css*/', css).replace('/*@shared*/', shared))
 print('ok')
