@@ -1015,7 +1015,7 @@ function viewMenu(){
       `<button data-act="editItem" data-id="${m.id}"><div class="grow"><b>${esc(m.name)}</b><div class="small muted">${(() => { const o = originOf(m); return o ? `<span class="chip sugi">${esc(prefFull(o.pref))}</span> ` : (/酒/.test(m.cat) && !/飲み比べ|利き酒/.test(m.name) && m.pref !== 0 ? `<span class="chip warn">産地未設定</span> ` : ""); })()}${(m.alias || []).length ? "呼び方：" + m.alias.map(esc).join("、") : "呼び方の登録なし"}</div></div>${m.soldOut ? `<span class="chip warn">品切れ</span>` : ""}
       <div class="small num" style="text-align:right">${m.variants.map(v => (v.label ? esc(v.label) + " " : "") + yen(v.price)).join("<br>")}</div></button>`).join("")}</div>`).join("");
   const s = D.settings;
-  return `<div class="row" style="margin-bottom:4px"><h2 class="grow">メニュー</h2><button class="btn pri sm" data-act="editItem" data-id="">＋ 品目を追加</button></div>
+  return `<div class="row" style="margin-bottom:4px"><h2 class="grow">メニュー</h2><button class="btn sm" data-act="labelAdd">ラベルから追加</button><button class="btn pri sm" data-act="editItem" data-id="">＋ 品目を追加</button></div>
     <p class="small muted" style="margin:0">「呼び方」に読みがなや略称を入れておくと、音声で聞き取りやすくなります。</p>
     ${groups || `<div class="empty-note">メニューがありません。</div>`}
     ${D.past.length ? `<h3>前に出していた品目</h3><p class="small muted" style="margin:0 0 6px">お客さんのお酒カードには、写真と産地が残っています。また仕入れたら「また出す」で戻せます。</p><div class="list">${D.past.map(m => `<button data-act="pastItem" data-id="${m.id}"><div class="grow"><b>${esc(m.name)}</b><div class="small muted">${esc(m.cat)}${m.label ? "・写真あり" : ""}</div></div><span class="small" style="color:var(--ai);font-weight:700">また出す ›</span></button>`).join("")}</div>` : ""}
@@ -1440,25 +1440,64 @@ function autoLabel(it){
   const g = it && guessSake([it.name, ...(it.alias || [])]);
   return g ? `自動：${prefFull(g.pref)}（銘柄から判定）` : "自動（銘柄から判定できません）";
 }
-function itemSheet(it){
+/* 「ラベル読み取り」ページでコピーした内容を受け取り、1本ずつ品目の画面で確かめて登録する */
+function parseLabels(text){
+  let v; try { v = JSON.parse(text); } catch(e){ return null; }
+  if (!v || v.oaisoLabels !== 1 || !Array.isArray(v.items)) return null;
+  const str = (x, n) => typeof x === "string" ? x.trim().slice(0, n) : "";
+  return v.items.map(x => ({name:str(x && x.name, 60), yomi:str(x && x.yomi, 60), brewery:str(x && x.brewery, 60),
+    pref:Number.isInteger(x && x.pref) && x.pref >= 1 && x.pref <= 47 ? x.pref : 0,
+    photo:typeof (x && x.photo) === "string" && x.photo.length < 300000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.photo) ? x.photo : ""})).filter(x => x.name);
+}
+function labelAddSheet(){
+  const url = D.settings.labelUrl || "";
+  openSheet(`<h2>ラベルから追加</h2>
+    <p>「ラベル読み取り」のページで写真を読み取り、コピーしてから、ここに貼り付けます。</p>
+    ${url ? `<a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${esc(url)}" target="_blank" rel="noopener">読み取りページを開く ›</a>` : ""}
+    <div class="field"><label for="laT">読み取った内容</label><textarea id="laT" rows="3" placeholder="ここに貼り付け"></textarea></div>
+    <div class="field"><label for="laU">読み取りページのリンク（一度入れると、次からボタンで開けます）</label><input id="laU" type="url" value="${esc(url)}" placeholder="https://claude.ai/…"></div>
+    <div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok>貼り付けて進む</button></div>`, el => {
+    const keep = () => { const u = $("#laU", el).value.trim(); if (u !== url && (!u || /^https:\/\//.test(u))) { D.settings.labelUrl = u; save(); } };
+    $("#laU", el).onchange = keep;
+    $("[data-x]", el).onclick = closeSheet;
+    $("[data-ok]", el).onclick = async () => {
+      let t = $("#laT", el).value.trim();
+      if (!t) { try { t = (await navigator.clipboard.readText()).trim(); } catch(e){ $("#laT", el).focus(); toast("上の欄を長押しして貼り付けてください"); return; } }
+      const list = parseLabels(t);
+      if (!list || !list.length) { toast("ラベル読み取りの内容ではありません。もう一度コピーしてください"); return; }
+      const fresh = list.filter(x => !D.menu.some(m => norm(m.name) === norm(x.name)));
+      if (!fresh.length) { toast("どれも、もうメニューにあります"); return; }
+      keep(); if (fresh.length < list.length) toast(`もうメニューにある${list.length - fresh.length}本は飛ばします`);
+      nextLabel(fresh, 0);
+    };
+  });
+}
+function nextLabel(list, i){
+  if (i >= list.length) { toast(`${list.length}本の確認が終わりました`); return; }
+  itemSheet(null, Object.assign({i, n:list.length, next:() => nextLabel(list, i + 1)}, list[i]));
+}
+/* draft はラベルから読み取った下書き */
+function itemSheet(it, draft){
   const isNew = !it;
   const cats = [...new Set(["日本酒","ドリンク","料理", ...D.menu.map(m => m.cat)])];
-  const vtext = it ? it.variants.map(v => v.label ? `${v.label} ${v.price}` : String(v.price)).join("\n") : "";
-  openSheet(`<h2>${isNew ? "品目を追加" : "品目を編集"}</h2>
-    <div class="field"><label for="miN">名前</label><input id="miN" value="${esc(it ? it.name : "")}" placeholder="例：獺祭 純米大吟醸45"></div>
+  const like = draft && D.menu.filter(m => m.cat === "日本酒" && m.variants.some(v => v.label)).pop();
+  const vtext = it ? it.variants.map(v => v.label ? `${v.label} ${v.price}` : String(v.price)).join("\n") : like ? like.variants.map(v => v.label + " ").join("\n") : "";
+  openSheet(`<h2>${isNew ? "品目を追加" : "品目を編集"}${draft && draft.n > 1 ? `（${draft.i + 1} / ${draft.n}本目）` : ""}</h2>${draft ? `<p class="small muted">ラベルから読み取った下書きです。名前・産地・蔵元を確かめて、値段を入れてください。</p>` : ""}
+    <div class="field"><label for="miN">名前</label><input id="miN" value="${esc(it ? it.name : draft ? draft.name : "")}" placeholder="例：獺祭 純米大吟醸45"></div>
     <div class="field"><label for="miC">分類</label><input id="miC" list="miCats" value="${esc(it ? it.cat : "日本酒")}"><datalist id="miCats">${cats.map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
-    <div class="field"><label for="miA">呼び方（読みがな・略称をカンマ区切りで）</label><input id="miA" value="${esc(it ? (it.alias || []).join("、") : "")}" placeholder="例：獺祭、だっさい"></div>
-    <div class="field"><label for="miP">産地（酒めぐりの地図に入ります）</label><select id="miP"><option value="">${esc(autoLabel(it))}</option><option value="0" ${it && it.pref === 0 ? "selected" : ""}>地図に入れない</option>${PREFS.map((p, i) => i ? `<option value="${i}" ${it && +it.pref === i ? "selected" : ""}>${prefFull(i)}</option>` : "").join("")}</select></div>
-    <div class="field"><label for="miB">蔵元（カードに表示されます）</label><input id="miB" value="${esc(it ? it.brewery || "" : "")}" placeholder="${esc((it && (originOf(it) || {}).brewery) || "例：旭酒造")}"></div>
+    <div class="field"><label for="miA">呼び方（読みがな・略称をカンマ区切りで）</label><input id="miA" value="${esc(it ? (it.alias || []).join("、") : draft ? [...new Set([draft.name.split(/\s/)[0], draft.yomi].filter(Boolean))].join("、") : "")}" placeholder="例：獺祭、だっさい"></div>
+    <div class="field"><label for="miP">産地（酒めぐりの地図に入ります）</label><select id="miP"><option value="">${esc(autoLabel(it))}</option><option value="0" ${it && it.pref === 0 ? "selected" : ""}>地図に入れない</option>${PREFS.map((p, i) => i ? `<option value="${i}" ${(it ? +it.pref : draft ? draft.pref : 0) === i ? "selected" : ""}>${prefFull(i)}</option>` : "").join("")}</select></div>
+    <div class="field"><label for="miB">蔵元（カードに表示されます）</label><input id="miB" value="${esc(it ? it.brewery || "" : draft ? draft.brewery : "")}" placeholder="${esc((it && (originOf(it) || {}).brewery) || "例：旭酒造")}"></div>
     <div class="field"><label>ボトルのラベル写真（お酒カードの絵になります）</label><div class="row"><div class="lbl-prev" id="miLP"></div>
       <label class="btn sm" for="miL" style="display:inline-flex;align-items:center">写真を撮る・選ぶ</label><input type="file" id="miL" accept="image/*" capture="environment" hidden>
       <button class="btn sm ghost" type="button" id="miLX">写真を外す</button></div><span class="small muted">写真がないときは、ラベル風の絵を自動で作ります。</span></div>
     <div class="field"><label for="miV">値段（1行に「量 値段」。量がなければ値段だけ）</label><textarea id="miV" rows="4" placeholder="一合 1400&#10;半合 750&#10;グラス 800">${esc(vtext)}</textarea></div>
     <p class="small muted">一合・半合・グラスと書くと、売上画面で合数と一升瓶の何本分かを計算します。</p>
     <div class="field"><label><input type="checkbox" id="miS" ${it && it.soldOut ? "checked" : ""}> 品切れ（伝票のメニューに出さない）</label></div>
-    <div class="acts">${isNew ? "" : `<button class="btn danger" data-del>メニューから外す</button>`}<button class="btn" data-x>やめる</button><button class="btn pri" data-ok>保存</button></div>`, el => {
+    <div class="acts">${isNew ? "" : `<button class="btn danger" data-del>メニューから外す</button>`}<button class="btn" data-x>やめる</button>${draft && draft.i + 1 < draft.n ? `<button class="btn" data-skip>飛ばす</button>` : ""}<button class="btn pri" data-ok>保存</button></div>`, el => {
     $("[data-x]", el).onclick = closeSheet;
-    let photo = it ? it.label || "" : "", photoSet = false;
+    { const k = $("[data-skip]", el); if (k) k.onclick = () => { closeSheet(); draft.next(); }; }
+    let photo = it ? it.label || "" : draft ? draft.photo : "", photoSet = !!(draft && draft.photo);
     const showPhoto = () => { $("#miLP", el).innerHTML = photo ? `<img src="${esc(photo)}" alt="">` : `<span class="small muted">なし</span>`; $("#miLX", el).hidden = !photo; };
     showPhoto();
     $("#miL", el).onchange = e => { const f = e.target.files[0]; if (!f) return; shrinkPhoto(f).then(d => { photo = d; photoSet = true; showPhoto(); }, () => toast("この写真は読み込めません")); };
@@ -1488,6 +1527,7 @@ function itemSheet(it){
       if (isNew) D.menu.push(o);
       D.sampleMenu = false; buildIndex(); save(); closeSheet(); render();
       if (back) toast("前に出していた品目の続きとして登録しました");
+      if (draft) { if (draft.i + 1 < draft.n) draft.next(); else if (!back) toast("メニューに登録しました"); }
     };
     const d = $("[data-del]", el); if (d) d.onclick = () => {
       const keep = wasOrdered(it.id);
@@ -1554,6 +1594,7 @@ document.addEventListener("click", e => {
   else if (a === "csvAll") saveFile(`売上_全期間.csv`, csv(D.sales), "text/csv");
   else if (a === "newCust") custEditSheet(null);
   else if (a === "showCust") custDetail(D.customers.find(c => c.id === b.dataset.id));
+  else if (a === "labelAdd") labelAddSheet();
   else if (a === "pastItem") pastSheet(D.past.find(m => m.id === b.dataset.id));
   else if (a === "editItem") itemSheet(D.menu.find(m => m.id === b.dataset.id) || null);
   else if (a === "saveSettings") {
