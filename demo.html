@@ -1,0 +1,1856 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#24466e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="おあいそ見本">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head><body>
+<script>window.IZK_DEMO = true;</script>
+<title>おあいそ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+/* Layout: 片手で操作する店の道具。上に卓の状況、下にタブ、右下に大きなマイク。 */
+:root{
+  --bg:#f1f4f1; --surface:#ffffff; --sunk:#e6ebe7; --ink:#1b2321; --muted:#5b6864; --line:#d5ddd8;
+  --ai:#24466e; --ai-ink:#ffffff; --sugi:#5d7230; --sugi-soft:#e7edd8;
+  --warn:#a85213; --warn-soft:#fbeadb; --danger:#b3261e; --ok:#2b7a4b;
+  --f-disp:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif;
+  --r:12px; --nav-h:64px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111715; --surface:#1a2220; --sunk:#232d2a; --ink:#e5ebe8; --muted:#9aa8a3; --line:#2e3a37;
+  --ai:#8db0dc; --ai-ink:#0e1a28; --sugi:#a9bf6c; --sugi-soft:#2a3320;
+  --warn:#eb9a5c; --warn-soft:#3a2716; --danger:#f08b84; --ok:#7cc89b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111715; --surface:#1a2220; --sunk:#232d2a; --ink:#e5ebe8; --muted:#9aa8a3; --line:#2e3a37;
+  --ai:#8db0dc; --ai-ink:#0e1a28; --sugi:#a9bf6c; --sugi-soft:#2a3320;
+  --warn:#eb9a5c; --warn-soft:#3a2716; --danger:#f08b84; --ok:#7cc89b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ai);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line);
+  padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;align-items:center;gap:12px}
+.brand{font-family:var(--f-disp);font-size:20px;letter-spacing:.06em;white-space:nowrap}
+.sync{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--sugi-soft);color:var(--sugi);white-space:nowrap}
+.sync[data-st="offline"],.sync[data-st="error"]{background:var(--warn-soft);color:var(--warn)}
+.top .today{margin-left:auto;text-align:right;line-height:1.2;font-size:12px;color:var(--muted)}
+.top .today b{display:block;font-size:17px;color:var(--ink)}
+main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:16px calc(var(--nav-h) + 110px + env(safe-area-inset-bottom,0px));max-width:980px;margin:0 auto}
+h2{font-family:var(--f-disp);font-size:22px;margin:0;text-wrap:balance}
+h3{font-size:13px;letter-spacing:.08em;color:var(--muted);margin:22px 0 8px;font-weight:700}
+.banner{background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn);border-radius:var(--r);padding:10px 12px;margin-bottom:12px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.banner button{margin-left:auto}
+/* buttons */
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:700}
+.btn.pri{background:var(--ai);color:var(--ai-ink);border-color:var(--ai)}
+.btn.sugi{background:var(--sugi);color:var(--surface);border-color:var(--sugi)}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--danger);border-color:var(--danger);background:transparent}
+.btn.sm{min-height:34px;padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.45}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+/* tables grid */
+.tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tcard{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:12px;text-align:left;min-height:104px;display:flex;flex-direction:column;gap:4px}
+.tcard .tn{font-family:var(--f-disp);font-size:22px;line-height:1.1}
+.tcard.empty{background:transparent;border-style:dashed;color:var(--muted)}
+.tcard.busy{border-color:var(--ai);box-shadow:inset 4px 0 0 var(--ai)}
+.tcard .amt{font-size:18px;font-weight:700}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--sunk);color:var(--muted)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.sugi{background:var(--sugi-soft);color:var(--sugi)}
+/* ticket */
+.tk-head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.tk-head .tn{font-family:var(--f-disp);font-size:30px;line-height:1}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.stepper button{border:0;background:transparent;width:40px;height:40px;font-size:20px;font-weight:700}
+.stepper span{min-width:2.4em;text-align:center;font-weight:700}
+.custbox{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:10px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.custbox .grow{font-size:13px}
+.lines{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.line{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.line:first-child{border-top:0}
+.line .nm{flex:1;min-width:0}
+.line .nm small{color:var(--muted);margin-left:4px}
+.line .sub{width:6.5em;text-align:right;font-weight:700}
+.line.new{animation:flash 1.2s ease-out}
+@keyframes flash{from{background:var(--sugi-soft)}to{background:transparent}}
+.empty-note{padding:18px 12px;color:var(--muted);text-align:center;font-size:13px}
+.tk-total{display:flex;align-items:center;gap:12px;margin:12px 0;flex-wrap:wrap}
+.tk-total .sum{font-family:var(--f-disp);font-size:30px}
+.cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-top:6px}
+.cats button{flex:none;border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px}
+.cats button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}
+.quick button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px;text-align:left;min-height:58px;font-weight:700;line-height:1.3}
+.quick button small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+/* nav + mic */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
+  display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom,0px);
+  padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+nav.tabs button{border:0;background:transparent;height:var(--nav-h);font-size:12px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button[aria-current="page"]{color:var(--ai)}
+.mic{position:fixed;z-index:7;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(var(--nav-h) + 16px + env(safe-area-inset-bottom,0px));
+  width:84px;height:84px;border-radius:50%;border:0;background:var(--ai);color:var(--ai-ink);box-shadow:0 6px 18px rgba(0,0,0,.25);display:grid;place-items:center}
+.mic svg{width:38px;height:38px}
+.mic.on{background:var(--danger);color:#fff;animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(179,38,30,.45)}70%{box-shadow:0 0 0 18px rgba(179,38,30,0)}100%{box-shadow:0 0 0 0 rgba(179,38,30,0)}}
+.hf{position:fixed;z-index:7;right:calc(112px + env(safe-area-inset-right,0px));bottom:calc(var(--nav-h) + 30px + env(safe-area-inset-bottom,0px));
+  border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px}
+.hf[aria-pressed="true"]{background:var(--sugi);border-color:var(--sugi);color:var(--surface)}
+.live{position:fixed;z-index:7;left:calc(16px + env(safe-area-inset-left,0px));right:calc(210px + env(safe-area-inset-right,0px));bottom:calc(var(--nav-h) + 22px + env(safe-area-inset-bottom,0px));
+  background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;font-size:14px;min-height:40px}
+@media (max-width:520px){.live{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(var(--nav-h) + 112px + env(safe-area-inset-bottom,0px))}}
+/* sheet */
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(10,14,13,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;
+  padding-block:18px calc(18px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.sheet h2{margin-bottom:12px}
+.sheet .acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.sheet .acts .btn{flex:1}
+.field{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.field label{font-size:12px;font-weight:700;color:var(--muted)}
+.field label:has(input[type=checkbox]){display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink);font-weight:400}
+.field input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--ai)}
+.field input:not([type=checkbox]),.field select,.field textarea{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pad button{height:56px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:20px;font-weight:700}
+.countdown{height:4px;background:var(--sunk);border-radius:2px;overflow:hidden;margin-top:12px}
+.countdown i{display:block;height:100%;background:var(--sugi);width:100%;transform-origin:left}
+.raw{font-size:13px;color:var(--muted);background:var(--bg);border-radius:8px;padding:6px 10px;margin-bottom:10px}
+.pv{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.pv select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px;min-height:40px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;padding:10px 4px;font-weight:700;min-height:44px}
+.seg button[aria-pressed="true"]{background:var(--ai);color:var(--ai-ink)}
+.bill{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:15px}
+.bill .big{font-family:var(--f-disp);font-size:30px}
+/* reports */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.kpi span{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.04em}
+.kpi b{display:block;font-size:22px}
+.kpi.main{background:var(--ai);color:var(--ai-ink);border-color:var(--ai)}
+.kpi.main span{color:inherit;opacity:.85}
+.kpi.main b{font-family:var(--f-disp);font-size:28px}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 12px;text-align:left;border-top:1px solid var(--line);white-space:nowrap}
+thead th{border-top:0;font-size:12px;color:var(--muted);background:var(--sunk)}
+td.r,th.r{text-align:right}
+tr.click{cursor:pointer}
+.bars{display:flex;align-items:flex-end;gap:4px;height:120px;padding:10px 8px 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.bars .b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px;min-width:0}
+.bars .b i{display:block;width:100%;max-width:26px;background:var(--sugi);border-radius:3px 3px 0 0;min-height:1px}
+.bars .b.sel i{background:var(--ai)}
+.bars .b small{font-size:10px;color:var(--muted)}
+.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.list > button{display:flex;gap:10px;align-items:center;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;padding:12px;min-height:56px}
+.list > button:first-child{border-top:0}
+.toast{position:fixed;z-index:30;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 64px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:700;font-size:14px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 32px)}
+.toast button{white-space:nowrap;flex:none;border:0;background:transparent;color:var(--sugi-soft);font-weight:700;text-decoration:underline}
+/* 酒めぐり */
+.jpmap{width:100%;height:auto;display:block}
+.jpmap path{fill:var(--sunk);stroke:var(--surface);stroke-width:1.2;stroke-linejoin:round;transition:fill .3s}
+.jpmap path.on1{fill:#93ad4f}.jpmap path.on2{fill:#768f3a}.jpmap path.on3{fill:var(--sugi)}
+:root[data-theme="dark"] .jpmap path.on1{fill:#4d5f2a}
+.jpmap path.sel{stroke:var(--ai);stroke-width:4}
+.jpmap .inset{fill:none;stroke:var(--line);stroke-dasharray:5 5}
+.mapwrap{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:6px;margin-top:12px}
+.mapwrap .jpmap path{cursor:pointer}
+.sake-teaser{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:8px 12px}
+.sake-teaser .mini{width:96px;flex:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.scard{position:relative;aspect-ratio:5/7;border-radius:10px;border:2px solid var(--line);background:var(--surface);padding:8px 6px 6px;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;font:inherit;color:inherit}
+.scard .sc-no{position:absolute;left:6px;top:4px;font-size:10px;color:var(--muted);font-weight:700}
+.scard .sc-rank{position:absolute;right:5px;top:4px;font-size:9px;font-weight:700;padding:1px 5px;border-radius:999px;background:var(--sunk);color:var(--muted)}
+.scard .sc-shape{flex:1;width:100%;display:grid;place-items:center;padding:14px 6px 2px;min-height:0}
+.scard .sc-shape svg,.bigcard .bc-shape svg{width:100%;height:100%;max-height:100%}
+.scard .sc-shape path{fill:var(--sugi)}
+.scard .sc-pref{font-size:10px;color:var(--muted);font-weight:700}
+.scard .sc-name{font-family:var(--f-disp);font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.scard .sc-meta{font-size:11px;color:var(--muted)}
+.scard.r2{border-color:#9aa6b2;background:linear-gradient(160deg,var(--surface) 55%,color-mix(in srgb,#9aa6b2 35%,var(--surface)))}
+.scard.r2 .sc-rank{background:#9aa6b2;color:#fff}
+.scard.r3{border-color:#c49a2c;background:linear-gradient(160deg,var(--surface) 45%,color-mix(in srgb,#e0b84a 40%,var(--surface)))}
+.scard.r3 .sc-rank{background:#c49a2c;color:#fff}
+.scard.r3 .sc-shape path{fill:#b8861b}
+.scard.locked{border-style:dashed;background:transparent}
+.scard.locked .sc-shape path{fill:var(--sunk)}
+.scard.locked .sc-name{color:var(--muted)}
+.bigcard{max-width:300px;margin:0 auto;aspect-ratio:5/7.4;border-radius:18px;border:3px solid var(--line);padding:14px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.15)}
+.bigcard .bc-top{display:flex;justify-content:space-between;width:100%;font-size:12px;font-weight:700;color:var(--muted)}
+.bigcard .sc-rank{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--sunk)}
+.bigcard .bc-shape{flex:1;width:70%;min-height:0;display:grid;place-items:center;padding:8px 0}
+.bigcard .bc-shape path{fill:var(--sugi)}
+.bigcard .bc-name{font-family:var(--f-disp);font-size:24px;line-height:1.25;text-wrap:balance}
+.bigcard .bc-sub{font-size:13px;color:var(--muted);margin-top:2px}
+.bigcard .bc-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;width:100%;margin:12px 0 8px;font-size:12px}
+.bigcard .bc-stats div{background:var(--bg);border-radius:8px;padding:4px 6px}
+.bigcard .bc-stats dt{color:var(--muted);font-size:10px}
+.bigcard .bc-stats dd{margin:0;font-weight:700}
+.bigcard .bc-owner{font-size:11px;color:var(--muted)}
+.bigcard.r2{border-color:#9aa6b2;background:linear-gradient(160deg,var(--surface) 55%,color-mix(in srgb,#9aa6b2 35%,var(--surface)))}
+.bigcard.r2 .sc-rank{background:#9aa6b2;color:#fff}
+.bigcard.r3{border-color:#c49a2c;background:linear-gradient(160deg,var(--surface) 40%,color-mix(in srgb,#e0b84a 40%,var(--surface)))}
+.bigcard.r3 .sc-rank{background:#c49a2c;color:#fff}
+.bigcard.r3 .bc-shape path{fill:#b8861b}
+.kpi b small{font-size:14px;opacity:.8}
+.scard .sc-art{flex:1;width:100%;min-height:0;padding:18px 2px 4px;display:flex;justify-content:center}
+.bigcard .bc-art{flex:1;width:100%;min-height:0;padding:6px 0 10px;display:flex;justify-content:center}
+.label{height:100%;aspect-ratio:5/7;max-width:100%;border-radius:6px;overflow:hidden;position:relative;flex:none}
+.label.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.label.gen{background:#f5efe0 radial-gradient(circle at 30% 20%,rgba(255,255,255,.7),transparent 60%);color:#1d1a16;border:1px solid #d8ccb0;
+  box-shadow:inset 0 0 0 3px #f5efe0,inset 0 0 0 4px var(--tone);display:flex;flex-direction:row-reverse;align-items:center;justify-content:center;gap:2px;padding:10% 6% 18%;container-type:size}
+.label.gen .lb-wm{position:absolute;inset:18% 12%;opacity:.09;display:grid;place-items:center}
+.label.gen .lb-wm svg{width:100%;height:100%}
+.label.gen .lb-wm path{fill:var(--tone)}
+.label.gen .lb-brand{writing-mode:vertical-rl;font-family:var(--f-disp);font-weight:700;font-size:calc(var(--fs) * min(52cqw, 27cqh));line-height:1;letter-spacing:.04em;position:relative;white-space:nowrap}
+.label.gen .lb-sub{writing-mode:vertical-rl;font-size:min(10cqw, 7cqh);line-height:1.1;color:#4b443a;position:relative;max-height:70cqh;overflow:hidden;text-orientation:mixed}
+.label.gen .lb-seal{position:absolute;left:7%;bottom:6%;background:#b3261e;color:#fff;font-family:var(--f-disp);font-size:min(9cqw, 6.5cqh);line-height:1.05;padding:2px 3px;border-radius:2px;writing-mode:vertical-rl}
+.label.gen .lb-brew{position:absolute;right:7%;bottom:5%;font-size:min(7cqw, 5cqh);color:#4b443a;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scan{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+.scan .btn{display:flex;align-items:center;justify-content:center}
+.field.unsure label::after{content:"・確かめてください";color:var(--warn)}
+.field.unsure input,.field.unsure select{border-color:var(--warn)}
+.who{display:grid;gap:6px}
+.who button{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;min-height:44px}
+.who button small{display:block;color:var(--muted);font-weight:400}
+.who button[aria-pressed=true]{border-color:var(--ai);box-shadow:inset 0 0 0 1px var(--ai);font-weight:700}
+.label.gen::before{content:"";position:absolute;left:0;right:0;top:0;height:6%;background:var(--tone)}
+.qrbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;width:min(280px,80vw);aspect-ratio:1;margin:14px auto;display:grid;place-items:center;color:#5b6864;text-align:center;font-size:14px}
+.qrbox svg{width:100%;height:100%;display:block}
+.lbl-prev{width:54px;height:76px;border:1px dashed var(--line);border-radius:6px;display:grid;place-items:center;overflow:hidden;background:var(--bg)}
+.lbl-prev img{width:100%;height:100%;object-fit:cover}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+
+<header class="top">
+  <div class="brand" id="brand">おあいそ</div>
+  <span class="sync" id="syncDot" hidden></span>
+  <div class="today num" id="todaySum"></div>
+</header>
+<main id="view"></main>
+<div class="live" id="live" hidden></div>
+<button class="hf" id="hfBtn" aria-pressed="false" title="話すたびに自動で聞き取ります">ハンズフリー</button>
+<button class="mic" id="micBtn" aria-label="音声で注文を入力">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+</button>
+<nav class="tabs" id="tabs">
+  <button data-tab="tables"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span id="tabTablesLabel">卓</span></button>
+  <button data-tab="sales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>売上</button>
+  <button data-tab="customers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>お客さん</button>
+  <button data-tab="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg>メニュー・設定</button>
+</nav>
+<div id="sheetRoot"></div>
+<div id="toastRoot"></div>
+
+<script>
+(function(){
+"use strict";
+/* ---------- utilities ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+/*@card*/const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));/*@end*/
+const yen = n => "¥" + Math.round(n || 0).toLocaleString("ja-JP");
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad2 = n => String(n).padStart(2, "0");
+const hm = ts => { const d = new Date(ts); return pad2(d.getHours()) + ":" + pad2(d.getMinutes()); };
+/* 見本モード（demo.html）：お店に見せて説明するためのもの。保存先をすべて分け、本番のデータには触らない */
+const DEMO = window.IZK_DEMO === true;
+const store = k => DEMO ? k + "-demo" : k;
+const KEY = store("izk-data-v1");
+let storageOK = true;
+
+/* ---------- text normalisation & parsing ---------- */
+/*@card*/const KANA_NUM = [["ココノツ","9ツ"],["ヒトツ","1ツ"],["フタツ","2ツ"],["ミッツ","3ツ"],["ヨッツ","4ツ"],["イツツ","5ツ"],["ムッツ","6ツ"],["ナナツ","7ツ"],["ヤッツ","8ツ"],
+  ["イッパイ","1杯"],["ニハイ","2杯"],["サンバイ","3杯"],["イッポン","1本"],["ハンゴウ","半合"],["イチゴウ","1合"],["ニゴウ","2合"],["サンゴウ","3合"],["ヒトリ","1人"],["フタリ","2人"]];
+const KD = {"〇":0,"零":0,"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
+function kanjiToNum(k){
+  const dig = s => s.split("").map(c => KD[c]).join("");
+  const parts = k.split("十");
+  if (parts.length === 1) return dig(k);
+  if (parts.length > 2) return k;
+  return String((parts[0] ? +dig(parts[0]) : 1) * 10 + (parts[1] ? +dig(parts[1]) : 0));
+}
+function norm(s){
+  s = String(s || "").normalize("NFKC").toLowerCase();
+  s = s.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+  s = s.replace(/[\s、。,.・!?「」『』()（）]/g, "");
+  for (const [k, v] of KANA_NUM) s = s.split(k).join(v);
+  s = s.replace(/号/g, "合");
+  s = s.replace(/[〇零一二三四五六七八九十]+/g, kanjiToNum);
+  return s;
+}/*@end*/
+/* ---------- data ---------- */
+function goOf(label){
+  const n = norm(label);
+  if (/半合/.test(n)) return 0.5;
+  const m = n.match(/(\d+(?:\.\d+)?)合/); if (m) return +m[1];
+  if (/グラス/.test(n)) return 0.5;
+  return 0;
+}
+function mk(cat, name, alias, spec){
+  const variants = typeof spec === "number" ? [{label:"", price:spec, go:0}]
+    : spec.split(",").map(p => { const [label, price] = p.split(":"); return {label, price:+price, go:goOf(label)}; });
+  return {id:uid(), cat, name, alias, variants};
+}
+function sampleMenu(){
+  return [
+    mk("日本酒","獺祭 純米大吟醸45",["獺祭","だっさい"],"一合:1400,半合:750,グラス:800"),
+    mk("日本酒","黒龍 いっちょらい",["黒龍","こくりゅう","黒竜"],"一合:1100,半合:600,グラス:650"),
+    mk("日本酒","新政 No.6",["新政","あらまさ","ナンバーシックス"],"一合:1500,半合:800,グラス:850"),
+    mk("日本酒","十四代 本丸",["十四代","じゅうよんだい"],"一合:1800,半合:950,グラス:1000"),
+    mk("日本酒","而今 特別純米",["而今","じこん","自今"],"一合:1300,半合:700,グラス:750"),
+    mk("日本酒","飛露喜 特別純米",["飛露喜","ひろき"],"一合:1200,半合:650,グラス:700"),
+    mk("日本酒","利き酒 飲み比べ3種",["飲み比べ","のみくらべ","利き酒","ききざけ"],1500),
+    mk("ドリンク","生ビール",["生","なま","ビール","生中","なまちゅう"],600),
+    mk("ドリンク","ハイボール",["ハイボ"],500),
+    mk("ドリンク","ウーロン茶",["烏龍茶","ウーロン"],300),
+    mk("料理","お通し",["おとおし","突き出し"],500),
+    mk("料理","だし巻き卵",["だし巻き","出汁巻き","だし巻き玉子","だしまき"],650),
+    mk("料理","刺身盛り合わせ",["刺し盛り","刺盛","さしもり","刺身"],1500),
+    mk("料理","枝豆",["えだまめ"],400),
+    mk("料理","唐揚げ",["からあげ","から揚げ"],700),
+    mk("料理","冷奴",["ひややっこ","冷ややっこ"],400),
+    mk("料理","焼き鳥盛り",["焼き鳥","やきとり","焼鳥"],900),
+    mk("料理","〆の茶漬け",["茶漬け","お茶漬け","ちゃづけ"],500)
+  ];
+}
+function seed(){
+  return { v:1, sampleMenu:true, menu:sampleMenu(),
+    tables:["1","2","3","4","5","6","カウンター1","カウンター2","カウンター3","カウンター4"],
+    settings:{mode:"name", cutoff:5, autoOtoshi:true, otoshiName:"お通し", idleMin:40, autoConfirm:true, confirmSec:4, speak:true},
+    open:{}, sales:[], customers:[], past:[] };
+}
+/* ---------- 酒めぐり（飲んだお酒で日本地図を塗る・トレカ） ---------- */
+/*@card*/const PREFS = [null,"北海道","青森","岩手","宮城","秋田","山形","福島","茨城","栃木","群馬","埼玉","千葉","東京","神奈川","新潟","富山","石川","福井","山梨","長野","岐阜","静岡","愛知","三重","滋賀","京都","大阪","兵庫","奈良","和歌山","鳥取","島根","岡山","広島","山口","徳島","香川","愛媛","高知","福岡","佐賀","長崎","熊本","大分","宮崎","鹿児島","沖縄"];
+const prefFull = n => n ? PREFS[n] + (n === 1 ? "" : n === 13 ? "都" : (n === 26 || n === 27) ? "府" : "県") : "";
+/* 銘柄 → [都道府県番号, 蔵元]。メニューの名前・呼び方に銘柄が入っていれば産地を自動で入れる */
+const SAKE_DB = {
+  "国士無双":[1,"高砂酒造"],"二世古":[1,"二世古酒造"],"上川大雪":[1,"上川大雪酒造"],
+  "田酒":[2,"西田酒造店"],"豊盃":[2,"三浦酒造"],"陸奥八仙":[2,"八戸酒造"],
+  "南部美人":[3,"南部美人"],"あさ開":[3,"あさ開"],
+  "浦霞":[4,"佐浦"],"伯楽星":[4,"新澤醸造店"],"一ノ蔵":[4,"一ノ蔵"],"乾坤一":[4,"大沼酒造店"],
+  "新政":[5,"新政酒造"],"雪の茅舎":[5,"齋彌酒造店"],"一白水成":[5,"福禄寿酒造"],"高清水":[5,"秋田酒類製造"],
+  "十四代":[6,"高木酒造"],"出羽桜":[6,"出羽桜酒造"],"上喜元":[6,"酒田酒造"],"くどき上手":[6,"亀の井酒造"],
+  "飛露喜":[7,"廣木酒造本店"],"写楽":[7,"宮泉銘醸"],"写樂":[7,"宮泉銘醸"],"会津娘":[7,"高橋庄作酒造店"],"大七":[7,"大七酒造"],
+  "来福":[8,"来福酒造"],"郷乃誉":[8,"須藤本家"],
+  "仙禽":[9,"せんきん"],"鳳凰美田":[9,"小林酒造"],"四季桜":[9,"宇都宮酒造"],
+  "水芭蕉":[10,"永井酒造"],"谷川岳":[10,"永井酒造"],
+  "神亀":[11,"神亀酒造"],"天覧山":[11,"五十嵐酒造"],
+  "甲子":[12,"飯沼本家"],
+  "澤乃井":[13,"小澤酒造"],"屋守":[13,"豊島屋酒造"],
+  "いづみ橋":[14,"泉橋酒造"],
+  "久保田":[15,"朝日酒造"],"八海山":[15,"八海醸造"],"越乃寒梅":[15,"石本酒造"],"〆張鶴":[15,"宮尾酒造"],"菊水":[15,"菊水酒造"],"鶴齢":[15,"青木酒造"],
+  "満寿泉":[16,"桝田酒造店"],"勝駒":[16,"清都酒造場"],
+  "菊姫":[17,"菊姫"],"天狗舞":[17,"車多酒造"],"手取川":[17,"吉田酒造店"],
+  "黒龍":[18,"黒龍酒造"],"黒竜":[18,"黒龍酒造"],"九頭龍":[18,"黒龍酒造"],"梵":[18,"加藤吉平商店"],
+  "七賢":[19,"山梨銘醸"],
+  "真澄":[20,"宮坂醸造"],"水尾":[20,"田中屋酒造店"],
+  "三千盛":[21,"三千盛"],"醴泉":[21,"玉泉堂酒造"],
+  "磯自慢":[22,"磯自慢酒造"],"開運":[22,"土井酒造場"],"正雪":[22,"神沢川酒造場"],
+  "九平次":[23,"萬乗醸造"],"義侠":[23,"山忠本家酒造"],
+  "而今":[24,"木屋正酒造"],
+  "松の司":[25,"松瀬酒造"],"七本鎗":[25,"冨田酒造"],
+  "月桂冠":[26,"月桂冠"],"玉乃光":[26,"玉乃光酒造"],
+  "秋鹿":[27,"秋鹿酒造"],"呉春":[27,"呉春"],
+  "白鶴":[28,"白鶴酒造"],"菊正宗":[28,"菊正宗酒造"],"剣菱":[28,"剣菱酒造"],"龍力":[28,"本田商店"],
+  "風の森":[29,"油長酒造"],"春鹿":[29,"今西清兵衛商店"],"花巴":[29,"美吉野醸造"],
+  "紀土":[30,"平和酒造"],"車坂":[30,"吉村秀雄商店"],
+  "鷹勇":[31,"大谷酒造"],"日置桜":[31,"山根酒造場"],
+  "王祿":[32,"王祿酒造"],"李白":[32,"李白酒造"],
+  "酒一筋":[33,"利守酒造"],"竹林":[33,"丸本酒造"],
+  "賀茂鶴":[34,"賀茂鶴酒造"],"雨後の月":[34,"相原酒造"],"宝剣":[34,"宝剣酒造"],
+  "獺祭":[35,"旭酒造"],"東洋美人":[35,"澄川酒造場"],"雁木":[35,"八百新酒造"],
+  "三芳菊":[36,"三芳菊酒造"],"芳水":[36,"芳水酒造"],
+  "悦凱陣":[37,"丸尾本店"],
+  "石鎚":[38,"石鎚酒造"],"梅錦":[38,"梅錦山川"],
+  "酔鯨":[39,"酔鯨酒造"],"司牡丹":[39,"司牡丹酒造"],"美丈夫":[39,"濵川商店"],
+  "田中六五":[40,"白糸酒造"],"庭のうぐいす":[40,"山口酒造場"],
+  "鍋島":[41,"富久千代酒造"],"東一":[41,"五町田酒造"],"天吹":[41,"天吹酒造"],
+  "六十餘洲":[42,"今里酒造"],
+  "香露":[43,"熊本県酒造研究所"],
+  "西の関":[44,"萱島酒造"],
+  "千徳":[45,"千徳酒造"],"黒霧島":[45,"霧島酒造"],"百年の孤独":[45,"黒木本店"],
+  "森伊蔵":[46,"森伊蔵酒造"],"魔王":[46,"白玉醸造"],"村尾":[46,"村尾酒造"],"伊佐美":[46,"甲斐商店"],
+  "久米仙":[47,"久米仙酒造"],"残波":[47,"比嘉酒造"],"菊之露":[47,"菊之露酒造"],"瑞泉":[47,"瑞泉酒造"]
+};
+const SAKE_KEYS = Object.keys(SAKE_DB).map(k => [norm(k), k]).sort((a, b) => b[0].length - a[0].length);/*@end*/
+function guessSake(texts){
+  const ns = texts.filter(Boolean).map(norm);
+  for (const [nk, k] of SAKE_KEYS) if (ns.some(n => n.includes(nk))) return {pref:SAKE_DB[k][0], brewery:SAKE_DB[k][1]};
+  return null;
+}
+/* 品目の産地：メニューで入れた値が優先。未設定なら銘柄から推定。「地図に入れない」は pref:0 */
+function originOf(it){
+  if (!it) return null;
+  if (it.pref === 0) return null;
+  if (it.pref) return {pref:+it.pref, brewery:it.brewery || ""};
+  const g = guessSake([it.name, ...(it.alias || [])]);
+  return g ? {pref:g.pref, brewery:it.brewery || g.brewery} : null;
+}
+function lineOrigin(l){
+  const it = findItem(l.itemId);
+  if (it) return originOf(it);
+  if (l.pref) return {pref:+l.pref, brewery:l.brewery || ""};
+  const g = guessSake([l.name]); return g;
+}
+/* メニューから外したお酒は D.past に残し、過去のカードの写真・産地・蔵元に使う */
+function findItem(id){ return id ? D.menu.find(m => m.id === id) || D.past.find(m => m.id === id) : null; }
+function wasOrdered(id){ return D.sales.some(s => s.lines.some(l => l.itemId === id)) || Object.values(D.open).some(t => t.lines.some(l => l.itemId === id)); }
+/* お客さんの酒めぐり：お会計の記録から自動で集計する */
+function sakeLog(custId, sales){
+  sales = sales || D.sales.filter(s => s.customerId === custId);
+  const cards = {}, prefs = {};
+  for (const s of [...sales].sort((a, b) => a.closedAt - b.closedAt)) for (const l of s.lines) {
+    const o = lineOrigin(l); if (!o) continue;
+    const key = l.itemId || l.name;
+    const c = cards[key] || (cards[key] = {key, itemId:l.itemId, name:l.name, pref:o.pref, brewery:o.brewery, first:s.closedAt, firstBiz:s.biz, last:s.closedAt, lastBiz:s.biz, cups:0, go:0, visits:new Set()});
+    c.cups += l.qty; c.go += (l.go || 0) * l.qty; c.last = s.closedAt; c.lastBiz = s.biz; c.visits.add(s.id);
+    (prefs[o.pref] || (prefs[o.pref] = new Set())).add(key);
+  }
+  const list = Object.values(cards).sort((a, b) => a.first - b.first);
+  list.forEach((c, i) => { c.no = i + 1; c.visits = c.visits.size; c.rank = c.cups >= 10 ? 3 : c.cups >= 3 ? 2 : 1; });
+  return {cards:list, prefs, prefCount:Object.keys(prefs).length};
+}
+/*@card*/const RANKS = [null, {label:"はじめて", cls:"r1"}, {label:"なじみ", cls:"r2"}, {label:"殿堂入り", cls:"r3"}];
+function jpMapSvg(fill, opts){
+  opts = opts || {};
+  const paths = JP_MAP.map((p, i) => i ? `<path d="${p[0]}" data-pref="${i}" class="${fill[i] ? "on" + Math.min(3, fill[i]) : ""}${opts.sel === i ? " sel" : ""}"><title>${prefFull(i)}</title></path>` : "").join("");
+  return `<svg class="jpmap" viewBox="80 5 860 780" role="img" aria-label="飲んだお酒の産地の日本地図"><rect x="85" y="40" width="145" height="132" rx="10" class="inset"/>${paths}</svg>`;
+}
+function prefShape(n){
+  const p = JP_MAP[n]; if (!p) return "";
+  const m = Math.max(p[3], p[4]) * 0.08;
+  return `<svg viewBox="${p[1] - m} ${p[2] - m} ${p[3] + 2 * m} ${p[4] + 2 * m}" aria-hidden="true"><path d="${p[0]}"/></svg>`;
+}
+/* ボトルのラベル：写真があれば写真、なければ和紙のラベル風に自動で描く */
+function brandSplit(name){
+  const n = String(name || "").trim();
+  for (const [nk, k] of SAKE_KEYS) if (norm(n).startsWith(nk) && n.startsWith(k)) return [k, n.slice(k.length).trim()];
+  const m = n.match(/^(\S+)\s+(.+)$/); return m ? [m[1], m[2]] : [n, ""];
+}
+const LABEL_TONES = ["#2f4a6b","#7a2e2a","#3f5a2c","#5b3f6b","#8a5a1c","#1f5a5a","#4a4a4a"];
+function labelArt(c, big){
+  const it = findItem(c.itemId);
+  if (it && it.label) return `<div class="label photo"><img src="${esc(it.label)}" alt="${esc(c.name)}のラベル"></div>`;
+  const [brand, sub] = brandSplit(c.name);
+  const tone = LABEL_TONES[(c.pref || 0) % LABEL_TONES.length];
+  const fs = brand.length <= 2 ? 1 : brand.length <= 3 ? .86 : brand.length <= 4 ? .72 : .58;
+  return `<div class="label gen${big ? " big" : ""}" style="--tone:${tone};--fs:${fs}"><div class="lb-wm">${prefShape(c.pref)}</div>
+    <div class="lb-brand">${esc(brand)}</div>${sub ? `<div class="lb-sub">${esc(sub)}</div>` : ""}
+    <div class="lb-seal">${esc(PREFS[c.pref] || "")}</div>${c.brewery ? `<div class="lb-brew">${esc(c.brewery)}</div>` : ""}</div>`;
+}
+function sakeCard(c, opts){
+  opts = opts || {};
+  if (opts.locked) return `<div class="scard locked" aria-label="まだ飲んでいないお酒"><div class="sc-shape">${prefShape(c.pref)}</div><div class="sc-pref">${esc(prefFull(c.pref))}</div><div class="sc-name">？？？</div></div>`;
+  const r = RANKS[c.rank];
+  return `<button class="scard ${r.cls}" data-card="${esc(c.key)}"><span class="sc-no num">No.${String(c.no).padStart(3, "0")}</span><span class="sc-rank">${r.label}</span>
+    <div class="sc-art">${labelArt(c)}</div><div class="sc-name">${esc(c.name)}</div><div class="sc-meta num">${esc(PREFS[c.pref])}・${c.cups}杯</div></button>`;
+}
+function bigCard(c, owner){
+  const r = RANKS[c.rank];
+  return `<div class="bigcard ${r.cls}"><div class="bc-top"><span class="num">No.${String(c.no).padStart(3, "0")}</span><span class="sc-rank">${r.label}</span></div>
+      <div class="bc-art">${labelArt(c, true)}</div>
+      <div class="bc-name">${esc(c.name)}</div>
+      <div class="bc-sub">${esc(prefFull(c.pref))}${c.brewery ? "・" + esc(c.brewery) : ""}</div>
+      <dl class="bc-stats"><div><dt>飲んだ杯数</dt><dd class="num">${c.cups}杯</dd></div>${c.go ? `<div><dt>合計</dt><dd class="num">${Math.round(c.go * 10) / 10}合</dd></div>` : ""}<div><dt>はじめて</dt><dd>${dateLabel(c.firstBiz)}</dd></div><div><dt>最近</dt><dd>${dateLabel(c.lastBiz)}</dd></div></dl>
+      <div class="bc-owner">${esc(owner)}さんのカード</div></div>`;
+}/*@end*/
+function menuOrigins(){ return D.menu.filter(m => !m.soldOut).map(m => ({m, o:originOf(m)})).filter(x => x.o); }
+function sakeSheet(cu, sel){
+  const log = sakeLog(cu.id);
+  const fill = {}; for (const p in log.prefs) fill[p] = log.prefs[p].size;
+  const have = new Set(log.cards.map(c => c.itemId).filter(Boolean));
+  const locked = menuOrigins().filter(x => !have.has(x.m.id) && !log.cards.some(c => c.name === x.m.name));
+  const selCards = sel ? log.cards.filter(c => c.pref === sel) : null;
+  const selLocked = sel ? locked.filter(x => x.o.pref === sel) : null;
+  const html = `<h2>${esc(cu.name)}さんの酒めぐり</h2>
+    <div class="kpis"><div class="kpi main"><span>制覇した都道府県</span><b class="num">${log.prefCount}<small> / 47</small></b></div><div class="kpi"><span>集めたカード</span><b class="num">${log.cards.length}枚</b></div><div class="kpi"><span>この店のお酒で未体験</span><b class="num">${locked.length}枚</b></div></div>
+    <div class="mapwrap">${jpMapSvg(fill, {sel})}</div>
+    <p class="small muted" style="margin:4px 0 0;text-align:center">${sel ? `<b>${esc(prefFull(sel))}</b>：${selCards.length ? selCards.map(c => esc(c.name)).join("、") : "まだ飲んでいません"}${selLocked.length ? `（この店に ${selLocked.map(x => esc(x.m.name)).join("、")} があります）` : ""}　<button class="btn sm ghost" data-unsel>選択をやめる</button>` : "県を押すと、そこのお酒が見られます。色が濃いほど、その県のお酒をたくさんの種類飲んでいます。"}</p>
+    <h3>お酒カード</h3>
+    ${log.cards.length || locked.length ? `<div class="cards">${log.cards.map(c => sakeCard(c)).join("")}${locked.map(x => sakeCard({pref:x.o.pref}, {locked:true})).join("")}</div>` : `<div class="empty-note">まだカードはありません。お会計をすると、頼んだお酒が自動でここに増えていきます。</div>`}
+    <p class="small muted">お会計した伝票から自動で集計しています。3杯で「なじみ」、10杯で「殿堂入り」になります。</p>
+    <div class="acts"><button class="btn" data-back>お客さんの画面へ</button><button class="btn" data-qr>専用QR</button><button class="btn pri" data-x>閉じる</button></div>`;
+  openSheet(html, el => {
+    el.classList.add("wide");
+    $("[data-x]", el).onclick = closeSheet;
+    $("[data-back]", el).onclick = () => custDetail(cu);
+    $("[data-qr]", el).onclick = () => qrSheet(cu);
+    const u = $("[data-unsel]", el); if (u) u.onclick = () => sakeSheet(cu);
+    el.querySelectorAll(".jpmap path").forEach(p => p.onclick = () => { const n = +p.dataset.pref; sakeSheet(cu, n === sel ? null : n); });
+    el.querySelectorAll("[data-card]").forEach(b => b.onclick = () => cardSheet(cu, log.cards.find(c => c.key === b.dataset.card)));
+  });
+}
+function cardSheet(cu, c){
+  if (!c) return;
+  const next = c.rank === 1 ? `あと${3 - c.cups}杯で「なじみ」` : c.rank === 2 ? `あと${10 - c.cups}杯で「殿堂入り」` : "最高ランクです";
+  openSheet(`${bigCard(c, cu.name)}
+    <p class="small muted" style="text-align:center">${next}</p>
+    <div class="acts"><button class="btn" data-back>酒めぐりへ戻る</button><button class="btn pri" data-x>閉じる</button></div>`, el => {
+    $("[data-x]", el).onclick = closeSheet;
+    $("[data-back]", el).onclick = () => sakeSheet(cu);
+  });
+}
+/* お会計のときに、新しく増えたカード・県をお知らせする */
+function sakeNews(custId, sale){
+  if (!custId) return "";
+  const before = sakeLog(custId, D.sales.filter(s => s.customerId === custId && s !== sale));
+  const after = sakeLog(custId);
+  const newCards = after.cards.length - before.cards.length;
+  const newPrefs = Object.keys(after.prefs).filter(p => !before.prefs[p]).map(p => prefFull(+p));
+  const up = after.cards.filter(c => { const b = before.cards.find(x => x.key === c.key); return b && c.rank > b.rank; });
+  const parts = [];
+  if (newPrefs.length) parts.push(newPrefs.join("・") + "を制覇");
+  if (newCards) parts.push(`カード${newCards}枚ゲット`);
+  if (up.length) parts.push(up.map(c => c.name + "が" + RANKS[c.rank].label).join("、"));
+  return parts.join("、");
+}
+/*@card*/const JP_MAP = [null,["M630 31l0-3 3-5-1-4 1-2 1 3 0-1 1 0-1 1 3 0 0-1 0 1 2 0 3-3 1-3 3 0 0 2 3 2 0 2 5 3 12 14 2 0-1 0 2 2 0 2 2 1 0 2 4 4 1 3 10 10 4 3 0-1 1 2 11 6 0 2 3 2 16 7 15 3 2 0 0-1 1 2-1 0 1 1-1 1 2 1 0 2 8 3 10 0 3-1 9-9 2 0 8-8 0-2 1 1 0-2 2 0-1 0 1 1 0 5-4 4 0 2-1 0 1 2-6 6 0 2-1 0 1 2-2 5 2 4 1 0 0 2 8 2 1 2-3 0 2 0-1-1 1-1-4 0 1-1-2 0 0 2 2 3 1 7 4 4 4 1 0 1 7-7 1 1 2 0 0-1 4 1-2 2-2 0 0 1 0-1-1 1-4 0 0 2-2 0 1 0-1 0-1 5-1-1 1 2-1-1-7 0-1 1 0-1-3 1 0 1-2 0 0-1-3 1-1 5-2 0 0 2-2 0 0 1-2 0 0-1-2 1-2-2 1-1-1-1-2 0-3 4 3 2-6 0 0-1-8 1-2-2-1 1 0-2 0 1 0-1-6 0-6 2 0 1-9 5-3 4-5 3-9 11-1 3-1 0-3 8 0 2 1 0 0 4-1 1 1 1-1 0 0 3-1 0-2 4 1 2-4-3-1-3-7-4-2 0 0-1-4 0-2-2-5-1-1-2-5-1-1-2-2 0 0-1-5-2-3-4-8-2-6-6-8-1 0-1-2 1 3-2-3 1 0 1 0-1 0 1-4 0-14 8-7 8-3-1 0-1 2 0 0 1 1-2-1 1 0-1-3 0-1-5-3-1-3-5-6 0 0 1-3-2 0 1-2 0-5 5-3 8 1 4 6 2 3 4 3 1 0-1 6-1 3 3 0 2 7 7 3 0 4 2 1 3-3 1-2 3-4 0-3-2-3 0 0-1-2 0-2 2-1-1 2-2-4-1-1 4-7 3 0 7-1 1-5 1-3 3 0 2-3-1 0-1-3 1-2-2 1-1-1 0 0-2-1 0 0-8 1 0 2-6 1-1 1 1 0-4 0 1 1-1 0-4-1 0 1-1-1 0 0-2-1 0-3-5-4-1-1-3-4-1 0-2-1 0 1 0-1-1 0-4 2 0 1-3 0-8-1 0 0-2 2-1 0-2 4-1 3 1 2-3 2 0 0-2 2-2 2 1 0 2 3-1 0-3 1 0 2-4 6-4 0-2-3-2 0-2-6-5 1 0 0-4 1 0-1-2 3 0 0 1 2-1 0-2 2 0 3 4 2 0 0 2 3 0 3 3 3 0 0-1 1 1 5-2 1 3 5 1 0 1 6-3 4-6 1 0 0-5-2-5-1 0 1-5-1 0-1-6 1 0 2-4 2 0 2-2 3 0 2-5 1 1 1-4-1-15 1 0 1-4 2-1 2-8-2-15-7-15zM904 25l5-3-1 0 1-3 2-2 1 1 1-3 3 0 0-2 4 0 0-1 4 1 0-1 2 2 0 2-3 2 2 1-1 4-2 1-1-1-6 0 0 1 0-1 0 1-2 0-3 3-8 2-1 2-1-1-2 3-1-1 0 1-3 1-6 7-2 0 1 1-6 1-2-3-3 0-2 3 2 1-2 1 0 2-2 2-2 0 0 2-3 0-1 2-3 1-5 8-7 1-3 6-4-1 0-3 4-3-1-4 1 0 0 3 2 0 1-1-1-3 5 1 2-2 1-4-4-1 1-3 0 1 4 1 2-4 4-1 4-5 1 1 0-3 1 0-1-4 1 1 1-1 1 2 4 0 1-1-1-2 1 0 1-3 2 0 0-1 3 1 1-1-1-8 3-3 2 1-1 0 2 4 0 3 1-1 1 2 8 0 4-2zM799 87l0-3 10-10 0-3 3-3 0-2 3-2 4 4 2 0 0 1 8 0 3-1 0-1-2 5-2 0 0-1-4 1-1 3-10 2-2 2 0 2-4 1-3 4 0 3-1-1-2 1-1 3 1 1-4 1 0 1-2-1-3 3-1 10-1 0 1-4-5 1-1-6 2-1 0-2 2 0 1-2 2 0 2-3 5-3zM835 105l-1-3-1 1 1-1-1-3 4 0 0-1 0 1 0-1 2 1-1-1 2-2 1 1 1 0-1-1 1 1 1-1-1 0 2 0 2 2-1 2 0-1-1 1-1-1-1 1 1 1-1-1-2 3-1-1 1 0-1 1 0-1 0 1-2 0-2 2zM613 29l1-2 4 1 2 2 0 3-2 2 0-1 0 1-4-1-2-2 0-2 0 1 1-1-1-1 1 0zM544 187l-2-6 1 0 0-2 3 0 2-2 1 2-2 1 0 4-3 3zM608 26l-1 0 1 0 0-2-1 0-1-3 0-2 1 0-2-2 1 1 3-1 1 2-1 0 0 7-1 0zM814 117l-3-3 1-1 5 0-1 2 1 1-3 1z",542,12,384,208],["M598 229l2-10 3-3 0-3 0 1 1-1 3 3 5 1 5 5 6-1 3-3-3 9-1 13 1 4-1 0 0-1 1 1 1 12 1 0-1 0 1 0 1 5 1 0-1 1 2 2 0-1 0 1 2-1 4 4-1 2-3 1 1 1-2 2-2-2-3 0 0 1-4 1 0-2-2 2-1-1-2 3-1-1 0 1-2 0-2 3-4 1-1-1 0-6 1 1 1-2-1 0 0-3-1 1-4-1 1-4 0 1-3 1 0 2-2-1-1 2-1-1-2 2-2-2-3 2 0-2-1 1-3-3-3 0-1 2-10 0 0-1-3 0 0 2-1-1 0 1-1-1-1 1 0-7-3-1 0-2 4-3 2-4 4 1 5-2 3-7 0-9-3-1 0-1 4-1 0-5 4 4 2 0 1-2 4 0 1 1 0 9 3 9 4 0 2-2 1-2-1-1 1 0-2 0 0-1 2-1-1 0 1 0 0-2 3 1 1 3 2 0 2 3 3 0 3-5 1-7 1 0 0-4-2-3-3-1-1 1 1 1 0-1-4 4-3-1-7 3 0 1-2-1 1-4z",561,213,73,66],["M630 271l4-4 3 5 1 0 1 4 1 0 0 3 1 0-2 0 1 1-1 1 3 1-2 2 0 2 5 4 0 2 1 0-1 3 1 4 1-1 0 5-1 0 1 1-1 4 1 0-1 0-1 3 1 0 0-2 2-2 0 2 1 0-1 1 1 1-1 0 2 0-1 0 1 0 0 2-1 0 1 1-1-1-1 3-3 0 0 1 1 1 2-2 2 0 0 1-1 0 0 2-4 1 1 1-1 2 0-1-2 1 0 1 4-1 0-1-2 3 0-1-2 1 1 0-1 0 1 1 0-1 0 2-1-1 0 2 0-1 0 1 3-1 0 1-4 2 0 1 2 0-1 1-2 0 3 3-2 1-2-2 0 2 2 0 0 1-2 0 1 2-2 0 0-1-3 1 1-1-1 0 1 0-1 0 1 0-1-2-1 3 2 1 0 1-1-1-1 1 1 2-2-1 0-2-2 0 0 1-5-1-1 1 1 4-2 1 1 1-2 2 0 2 1 0-2 1 1-1-1-1-4-1-3 4-1-2-3 0 1-2-2 0 2-2-1-1-6 0-1-2-3 0 0-1-5-2 1-3 1 0-1 0 1 0 0-2-2 0 0-4 2-1-2-1 1-2-4-3 1-2-1 0-1-4 3-3-1 0 1-4 4-4-2-5 3-3-3-1 0-3 3 1 1-1-1-1 0-8-1-1 2-1-1-4 3-3 2 1 4-1 2-3 2 0 0-1 1 1 2-3 1 1 2-2 0 2 2 0 2-2 3 0 2 2 1-2z",593,267,57,86],["M626 341l4-1 0 1 3 1-1 1 2 2 0 2-1 0 0-2 0 1 0-1-2 1-1-2 1 1 0 2-1 0 1 2-3 1 0 3 2 0-1 0 1 2-1-1-1 1 0-1 0 2-1-1 0 1 0-1 0 1-2 0 0 2 3 0 0 2-3 1 0 1 4 1-1 1 1 1-1 1 0-2-1 1-1-1 1 4 0-1 0 1 0-1 0 1-2 0 1 0-1 0 1 0 0 2 1-1 0 1 2 0-3 1 1 1 1-1 1 4-2 1-2-2 1-1-1-1-1 1 1-1-1-2-3 1 1 0 0-2-7 1-2 2 0 1 1-1-1 1 1 1-1-1-1 1 1 0-1 0 1-1-1-1 1 0-3-1-2 2 1 0-1 2 1-1 1 1-3 1 2 1-2 0 0 2-1 0-2 4-1 7 1 5-3 0 0 5-4 0 2 1-5-1 0-4-3-1 0-1 0 1-1-1-4 1-1-1 1-1-3-1 0-1-1 1-5-1 1-4 4 0 1-1 1-2-1 0 3-3-1-4 3-3-1-1 3-3-1-1 2-1 0-2-2-1 1-4-1 0-1-4 3 1 1-7-2-1 1-1-3-3 3 0 0-1 2 1 3-4 4 0 2 2 3 0 1 2 6 0 1 1-2 1 0 1 2 0-1 2 3 0 1 2 3-4 4 1 1 1-1 1 1 0 1-1-1 0 0-2 2-2-1-1 2-1-1-4z",577,340,57,61],["M602 264l-1 4 1 1 4-1 0 3 1 0-1 1 1 0-1 1-1-1 0 6-4 3 1 4-2 1 1 1 0 8 1 1-1 1-3-1 0 3 3 1-3 3 2 5-4 4 0 3-1 0 1 1-3 3 0 2 2 2-1 2 4 3-1 2 2 1-2 1 0 4 2 0 0 2-2 2 1 2-2 0-3 4-2-1 0 1-3 0 0-1-3-1-1-4-3 0-1-2-4 1 0-1 0 1-2-1 1-1-3 1-1-2-2 0 0-3-3 1 0 1-5-1 2-3-1-1 1-4 3-2 1-3 2-10 0-8-1 0-1-5-3-3-3 0-1 1 1 1-5 0 0-2-2-1 1-1-1-3 4 2 4-2 4-8 0-3 1 1-1-1 1 0-1 0 1-8-3-2 1-1 0 1 1-1 1 1 0-2 3 0 0 1 10 0 1-2 3 0 3 3 1-1 0 2 2-2 3 2 2-2 1 1 1-2 2 1 0-2 3-1 0-1z",554,264,53,82],["M561 334l5 1 0-1 3-1 0 3 2 0 1 2 3-1-1 1 2 1 0-1 0 1 4-1 1 2 3 0 1 4 3 1 0 2 4 4-1 7-3-1 0 2 2 2-1 4 2 1 0 2-2 1 1 1-5 7 1 4-3 3 1 0-1 2-6 2 1 1-1 1 1 1-1 1 1 0-1 1 1 0-1 1 1 0-1 0 1 7-2 2-2-1-4 1-1-2-4 1 0-3-3 0 0 1-3-1-1 1 0-2-1 1-2-2-2 1-2-3 1-7 2-1-1-1 1-6 6-1 2-2 0-2-1 0 0-2-5-1-2-2 1-1 0-4-3 0 0-1-4-1 0-2 1 0 1-4 7-7 2-8 0 1 1-1-1-1 1 0 1-7z",548,333,44,70],["M578 391l1 1 4-1 0 1 3 1-1 0 1 2 3-1 4 1 1 1 0 4 2 0 0 1 3 0-2-1 4 0 0-5 3 0 0 2 2 2 0-1 0 4 1 0 0 4 1 0 0 9 1 1-1 0 0 9-1 2 1 1-1 1 1 0 0-1-1 1 0 6-1 0 0 5-1 1 1 0-2 2-3 0 1 1-2 1 0-1-2 3-4-1 0-1-3 0-2-2 1 4-2 0-2 3-2 0-6-7-2 0 1-1-1-3-2 0-1-4-8-2 0-1-2 0 0 1-1-1-3 1 0 3-1-1-1 1 0-1 0 1-8 3-1 2-2 0 0 1-1-1-2 3-8-1 1 0 0-8-1 0 1-4-3-2 0-2 2-2 0-5-1-1 2-2 0 1 5-2 1 1 1-3 2 0 0 1 1-1 1 1 0-1 1 1 2-1-1 0-1-7 2 0 2-5 4-3-1-2-2 1 1-1 2 2 2-1 0 2 1-1 3 1 0-1 3 0 0 3 4-1 1 2 2 0 0-1 4 1 2-2 0-2-1 0 0-5 1 0-1 0 1-1-1-1 1-1z",533,391,76,59],["M589 443l2 2 8 2 0 2-2 0-2 9-1 0-2 4 0 3-1 0 1 1-1 0 0 2 1 0-1 0 0 3 1 0-2 2 0 2 0-1-1 1 0 6 2 6 4 6-2 1 1 0 0 2 0-2 1 0 1 3 1 0 3 6 0-1 1 1-2 0-4-5-3-1-5-5-1 1 1 2-3-1-5 3-2-1-5 2-1-2-2 0-2-2-1 1-5-5-3-5-3 1 0-3-1 0 0-4 1 1 3-1 2-2 0-3 3 1 0-2 2-2 1 1 0-1 3 0 2-2 2 1 2-1-1-1 1 0 0-2 2-2-1-1-1-8 3 0 0-2-1 0 0-8-1-1 2-1 6 7 2 0 2-3 2 0-1-4z",554,443,47,60],["M565 432l0 1 8 2 1 4 2 0 2 16-3 0 0 1 2 8-1 0-2 6-3-1-2 2-3 0 0 1-1-1-2 2 0 2-3-1 0 3-2 2-3 1-1-1-1 1 0-2-2-1 1-1-1 1-7-1 1 0-2-1 0-2-3-2 2-2 1-2-1 0 2-1-1 0 0-2 1 0-1-1 2-1 0-2-6-1 0-3 1 0-1-1 2-1-1-3 2-1 0-2-2 0 0-2 5-5 1 1 3-3 2 0 0-1 2 0 0-1 2 0 2-2 0 1 1-1 1 1 0-3 6-1z",539,432,39,48],["M511 469l-4 1-2-1-1 1-2-2 0-2-1 0 2-4-1-1 1 0 0-2 4-2-1-2 3 0 0-1 1 1 2-2 7-1 0-3 3 0 1-4 2 1-1-4 4-1 2-2-1 0 1-2 3 3 0 2 5 1 0 1 4 0-2 2 0 2 2 0 0 2-2 1 1 3-2 1 1 1-1 0 0 3 6 1 0 2-2 1 1 0-1 1 0 2 1 0-2 1 1 0-3 4 3 2 1 3 4 0 1 1 3-1-1 1 2 1 0 2-1-1-1 2-1-2-5 2-5-4-1 2-2-2 0 1-2 0 0-1-4-1-3 4 0 4-2-1-3 3-1-1-3 3-2 1-1-1-2 3-1-2-2 0 0-4 1 0-1-1 1 0-3-1 0-2 0 1 2-1-1-5 2-1 0-5-1-1z",501,437,52,54],["M531 476l2 0 2 2 2 0 0-1 2 2 1-2 5 4 5-2 1 2 2-2 1 4 1 0 0 3 2 0 0-1 1 1 1 5 3 4 0 6-3-1 0-1 0 1-3-1 1 1-1 1-4-1-1 2 0-1 0 1 0-1-4 1 1-1-1-1 0 1-6 1 0-2-2 0-1-2-5 0-6-2 0-1-3 1-1 2-1-1 0 1-4-1-1-2-2 0-1-5 2-2 1 1 2-1 3-3 1 1 3-3 2 1 0-4 3-4z",514,476,48,26],["M557 485l9 10 1-1 0 1 4 1 1 2 5-2 2 1 5-3 3 1-1-1 1-2 5 5 3 1 4 5 3 1-1 1-2-1-8 2-5 5-4 8 0 4 1 1-1 7-2 0 0 2-2-1 0 1-2 0-2 2 0-1-3 0-1 3-2 0-3 3 0 3-2 2-3 0-1-2-3-1 0-1 3 0 0-1 1 1 1-1-2-2 1 0-1-1 1-1-1-1 1-1-1-4 2-1 0-2-1-2-3-1 2 0 2-2-1-1 2 1 1-1-1 0 1 0-1-3 2 0 0-1 1 1-1-1 1 1 1-2 1 1 1-4 1 1-1-1 2 0 0-1 1 1-1-1 1 0 0-1-1 1 1-2-4-2-1-3 0 1-3 1 1 0 0-1-1 1 1 1-1 1-1 0 1-1-1 0 1 1-2 0 1-3 1 0 0-2-2-2 1-1 0-6-2-2-1-5-2-3z",556,485,46,60],["M524 497l0-1 3-1 0 1 6 2 5 0 1 2 2 0 0 2 3 0 0-1 3 0 0-1 1 0-1 2 1-1 0 1 1-1 1 1 1-1 0 1 1-2 4 1 1-1-1-1 2 1 1-1 0 1 3 1-1 1 1 0 1 4-1 0 0 2-4 0 1 0-1 1-1-1 1-1 0 1-1 0 1-1-2 1 0 4 2-1 1 2-1 1-4-1-5-5-2 0-1 2-2-1 0 1 2 0 0 2-1-1 1 0-1 0 0 2 1 0-1 2-4-5-3 0 0-1-2 1-2-3-1 1-3-3-2 0-3-3 0-4-1 1 0-2zM544 556l-4-1 0-5 4 2 0 4z",524,495,39,61],["M531 506l2 2 1-1 2 3 1-1 4 1 4 5 1-1-1-1 1-3-2 0 0-1 2 1 1-2 4 1 3 4 4 1-1 1 0-2-1 0 1 1-1 1-1-1 1 0-3 3 0-1-2 1 3 1-1 2-1-1-1 1 0-1 1 1-1 0 1 0-1 4 0-1 0 1 1-1 1 1-2 1 5 2-4 4 1 2-3-1 1 0 0-2-1 0 1-1-1 0-1-4-4 0 1 0-1-1-9 1-4 3 0 2-1 0 1 3-1-1 0 1-4 0 0-2-2-1 0-4 2-2-1-4-4 0 1 0 0-2 2-2 5-2 1-8z",522,506,36,27],["M548 362l0 1 2 0 2 2 3 0 0 4-1 1 2 2 2 0 0 1 0-1 3 1 1 4-4 3-4 0-1 2 1 0-1 3 1 2-2 1-1 7 2 3 2-1 1 2-4 3-1 4-3 1 1 7 1 0-1 1-1-1-1 1-4-1-1 3-1-1-5 2 0-1-2 2 1 1 0 5-2 2 0 2 3 2 0 3-1 0 1 1 0 8-3-1 0-2-3-3-1 2 1 0-2 2-4 1 1 4-2-1 0 2-1 0 1 1-4 1 0 3-6 1 0-2-1 0 2-1-1-3-3-1 1-1-2-1 0-4-2-2-6 2-1 4-3 0 1 2-1 0 0 2-3-1 0-1-1 2-2 0 0-1-1 1 0-1-3 3-1-1 1-4-7-1 0 4-4 4-1-3-1 0 1-1-1-5-3-1 0-1 13-5 5-5 1 1 4 0 2-2-1 1 1 0 9-9 3-1 2-5 6-6 3-11 10-6 0-1 3 0 7-4 3-6 1 0 1-12 1 0 3-8zM495 400l-1 0 0-2 3-1 0-3 2-2 0-2-3 0 0 2-1 0 0-3-1 0 1 0 0-4 8-8 0-2 3-2 0 6-1 0 0 2-2 2 0 3 1 1 5-1-1 0 1 0-1 4-2 1 0 3-4 2-2 3-4 0-1 1z",471,362,91,91],["M471 441l0 1 3 1 0 3 1 0-1 3 2 2-1 1 1 1-1 1 1 3-1 0 1 0-1 4-4 4 0 4-2 0 0 2-3-1 0-1-5 0 0-2-3 1 0 1-1-1 1-1-3 0-2 2 0-2-2 0-2 2 0 2-2 0 0 3-2 2-2 0 1-2-2-2-1 1-2-1 1 1-1-1-1 3-2-1 1-2 0-2-1 0 0-2 1 0-1-1 1 0 0-4 1-1-2-2 1-3 1 0-2-3 3-2 0-4 1-1-1 0 1 0 0-3 2-2 1 1 4-1-3 5 4 4 2 0-1 1 1-1 1 1 8 0 2-2 0-2 1 0 0-4 1-1 8-2z",436,441,40,35],["M448 417l2-2 3 0 3-2 0 1 0-1 0 1 1-1 0 1 2 0 0 3 1 0-1 1-4 0 0 4 1 0-1 1 1 1-1 1-1-1 1 1-5 0-4 6 0-1 0 1-3-1 1-2-3 1 1 0-2 3 1 2-2 2 1 1 2-2 2 3 3-3 0 7-3 0 0 1-2-1-2 2-1 8-3 2 2 2-2 3 1 3 1 0-1 1 0 4-1 0 1 1-1 0 0 2 1 0-1 4 1 3 2 0 0 1-1 0-1 4-2 0 1 0-1 4-4 1 0-2-2 0 0-2-2 0 0-1-1 1 0-1-4 1-1-2 0 1-2 0-1-4-3-1 0-2-1 0 3-3 2 0 4-6 3-2 3-6 2-1 4-9 1-3-1-1 1-3-1 0 1-1-2-2 1 0-1 0 0-5-2 0 0-4 2-2 0-4 2-2 0 1 0-1 2 0 0-1 4 0 6-3zM443 435l-2-3 1 1 2 0 0-1 0 1 0-1 0 1 2 0 1-1 0 2-4 1z",414,413,46,74],["M414 475l1 0 0 2 3 1 1 4 2 0 0-1 1 2 2 0 0-1 1 1 1-1 0 1 1-1 0 1 2 0 0 2 2 0 0 2 4-1-1 4 3 3-1 1 2 1-1 5-2-1 0 1-3 0 0 1 0-1-1 1 0-1-1 1-2-1 0 1-3 0 0 1-6-2-2 2 1 1-2 2 1 1-2 1 0-1-4-1-1 1 2 4-1 2 0-1-2 0 0 3-3-1-2 3-2-2-2 6-3-1 0 2-4 1 0 1-4-1 0-1 0 1 0-1-1 1 0-1-3 0 1-1-2-1-1-5-1 0 1-2 1 0-1 2 2-2 1 4 3-3 2 0 0 1 0-1-2 1 1 1-1 1-1-1 0 1 0-1 0 1 3-1 0 1 0-1 0 1 1-1 1 1 1-3 1 0-2 1-1-1 1-2 3 3 2-1-2-2 1 1 0-1 0 1 2-1-2-3 2 2 1-1 1 1 1-2 2 1-1-6 3-1-1 1 1 0 0 4 2 0-1-1 1 0 1-4-1 0 1-1-5-5-1-6 2-1 1-5 4-4-1 0 1-1-1-1 5-2 0-1z",382,475,56,48],["M500 491l3 1 1 3 1-1 5 0 0 2 3 0 0 1 0-2 4 0 1 2 3 0 0 1 3-1 0 2 1-1 0 4 3 3 3 1-1 8-5 2-2 2 0 2-10 2 0-2-3 0 0-2-2 0-1 1 0 5-1 0 1 6-2 2 0-1-4-1-1-6-3 0 0 1-2-2 1 0-1-1 0-2 1 0-1-3 1 0 0-5-1 0 0-4-2-1 0-3 2-2-2-1 0-2 1 0 1-3 2 1 2-2 1-4z",493,491,38,41],["M507 438l2 2 0 4 2 1-1 1 3 1 1 3-2 1 2 2-2 0-2 2 0-1-4 1 1 2-4 2 0 2-1 0 1 1-2 4 1 0 0 2 2 2 1-1 1 1 2-1 4 1 0 5-2 1 1 5-1 1-1-1 0 2 3 1-1 0 1 1-1 0 0 4 3 1 1 5-2 0 0 2 0-1-3 0 0-2-5 0-1 1-1-1 1-1-4-2-1 4-2 2-2-1-1 3-1 0 0 2 2 1-2 2 1 6-3 2 1 0-1 1 1 4-2 0 0 2 2 1-1 2-2 0-3 3-5 2 0 2-5 1 0-1-4-1-1 2 0-1-3 1 0-2-1 0 0-2 1 0-1-1 1 0-1-1 1 1 1-1-1-4 3 0-2-2 1-3 1 0-1-2-2 0 0-2-2 0 1-4-2-1-1-4-3-1 0-1-3 0 0-2 2 0 0-3 4 1 1-1-1-1 5-4 1-4-3-1 1-1-1-1 2-1-1-3 3-3 0-3-2-2 0 1 0-3 2 0 0-4 4-4 1-4-1 0 1 0-1-1 1-1-1 0 1-2-1-1 4-2 1-6 7 1-1 4 2 1 2-3 0 1 1-1 0 1 2 0 1-2 0 1 3 1 0-2 1 0-1-2 3 0 1-4 6-2z",458,438,57,92],["M447 471l2 0 0-2 2-2 2 0 0 2 2-2 3 0-1 1 1 1 0-1 3-1 0 2 5 0 0 1 2 1 0-1 3 3 0 3-3 3 1 3-2 1 1 0-1 2 3 1-1 4-5 4 1 1-1 1-4-1 0 3-2 0 0 2 5 1 2 5 2 1-1 4 2 0 0 2 2 0 1 2-1 0-1 3 2 2-3 0 1 1 0 3-1 1-1-1 1 2-2 0-4 3 0-1-2 0 1-1-2 0-2-2-2 2-3 0 0-1-4-1 0-2-4-3 1-1-2 0-1 2-7 1-2 5-1 0 0 6-1-1 0 1-1-1-1 1 0-2-2-1-1-3-3 1 0 1-3-1 1-1-1 0 1-1-1-1 2-2-1-1 1-1 0-2-1 0 1-2-2-1 1-2-1-2-3 1 1-4-2 0 0-3 1 0-1-1 2-1-1 0 1 0-1-2 2-2 6 2 0-1 3 0 0-1 1 1 1-1 1 1 1-1 0 1 0-1 3 0 0-1 2 1 1-5-2-1 1-1-3-3 0-3 1 0 1-3 0-2-1 0 2 0 0-2 2-2 0-1-2 0 0-2 1 0 1-3 0 1 1 0-1-1 1 1 0-1 0 1 2-1 2 2-1 2 2 0 2-2 0-3z",416,467,55,66],["M494 508l1 0 0 4 1 0 0 5-1 0 1 1 0 2-1 0 1 3-1 0 2 2 0-1 3 0 1 6 4 1 0 1 2-2-1-6 1 0 0-5 1-1 2 0 0 2 3 0 0 2 7-1 0-1 0 1 0-1 1 1 1-1 4 0 1 4-2 2 0 4 2 1 0 2 3 0-1 1 1 6-1 0 3 2-1 3 1 0-3 2-1 5-2 0-1 5-1-1-2 3-1-1-2 2-2-2 0-2-1-1-1 1 0-2 2-2 0-1-1 1 1-1-1 0 0-3 1 0-1-1 0-2 1 0 0-2-1 0 0-2 1 1 0-4 0 1 5 0 0-2-1 1 0-2-5-3-7 1-3 5-1-1 1 0-1 2 1 1 0-2 1 1-8 5 0 4-5 5-1 3 0 2 1-1 0 2 1 0-5-1-2-2 0 1-1-1-9 0-2 1 0-1-11-1 0-2-1 0 1-6 2 0 0-1 2 1 0-2 2 0 0-3 3-2-1 0 1-1-1-1 3-2 0-2 2-2 0-2-1 0 2-1-1-1 3 0 0-2 5-2 1-2 4-1 1-2-2-1 0-2 2 0 0-2-1 0 1-3-1 0 3-2 0-2z",464,508,68,52],["M443 519l2 0-1 1 4 3 0 2 2 0 2 2 3 0 2-2 2 2 2 0-1 1 2 0 0 1 4-3 2 0-1 0 1 4 2 0 0-1 1 1 1-2 2 0 2 2 3-1-2 2 1 0 0 2 0-1-1 1-1 4-3 2 1 1-1 1 1 0-3 2 0 3-2 0 0 2-1-1-3 1 0 3-1 0 1 5-15 5-1-1-3 1 2-4 1 0-1 1 3 0-1-1 5-1 1-3 1 1 0 2-1 0 2 0-1-2 2 0 0-1 0 1-1-1-1-4 0 1-1-1 0 1-1-1-2 1 0-1-1 3-2-2-4 1-1-2-2 0 1-7 0 3-2 1 1 1-1 0 0 4-1 0 3 4 0-1 0 1-2 0-4-3 1 0 1-4-2-2 1 0-1 0 0-5 1-2 1 1-1-1 2-4-2 1 0 2-1-1 1-1-1 0 0 3-1 0 1-2-2 2-1-3-3-2 0-7 1 0 2-5 7-1 1-2z",432,519,47,42],["M426 527l1 3 2 1 0 2 1-1 1 1 0-1 4 4 1 3-2-1-4 4 1 0-1 1 2 0-1 0 0 2-1 0 0 2-2 2 1 0-3 3 0 4 1 0-1 0 1 0-1 4 0-1 0 1 1-1 0 1 1-1 0 1 3 0 0 2 5 3 2 0-1 0 1 1 1-1 1 4 1-2 1 1 0 2-1 0 1 1-2 0 0-1 0 2 0-1 0 1-1-1 0 1-2 0 3 0-1 0 1 1 1-1-1 0 1 0-1 1 1 3-2 2 0-1-4 0 0-1 4 1-1-1 1 0-1-1 0 1 0-1 2 1-2-1 1-1-1 1-1-1 0 2-1-2 0 1-1-1 0 1-3 1 0-2 1 1 0-2 0 1 1-1-2 0 0 1-1-1 1 0-1 1 1 0-2 0 0 1 0-1 0 1 2-1-1 2-3 1 1-1-1-1-1 3-2-2 0 2-1-1 1 0-1 0 1 0-1 1 1 1-2-2 1 0-2 1 1 1-2 0 0 1-1-1 1 0-2 2 0-2-3 3 1 0-1 0 1 4-1-1-1 1 1-1-1 1 0-2-2 2 0 1 2 0-1 1 2 1-2 0 2 2-1 1-1-1 0 1 1-1-2-1-1 2 1-1 1 2-2 0 1 0-1 1-1-1-1 1 1 1-3 1-3 8-1-1-1 1-4-4 0-4 1 1 1-1-1-1 0 1 0-2 2 0-1-1 2 0 0 1 1-1-1-1 2 0-1-2 1 0 0-2 4 1-1-1 0-2 1 0 0-5-1-1 1 0 1-3-2-2 2-1-2-1-1-3 1 0 0-2 4 0 0-1 1 1 0-2 1 0-1-2-2 0 0-2-2 1 0-1-3-1 1 0-1-1 1 0 0-3-1 0 2 0 0-2-1 0-2-5 3 0 0-2 2-1-2-2 0 1 1-1 0 1 7 1 0-1 2 0 2-2 0-2 2-2-1 0 1-1-1 0 1-5 1 0-2-5 5-2z",399,527,43,77],["M411 505l4 1 1 3 2 0-1 4 1-1 0 1 1-1 2 1-1 3 2 1-1 1 1 1 0 2-1 0 1 2-2 2 1 1-1 2 1 3 2 1-1 1 1 1-1 0-1 4 1 1-1 1 1 0-1 0 0 2-1 0 0 2-2 2-5 1-4-1 0-1-1 1 0-1 2 2-2 1 0 2-3 0 1-1-3-1-1-3 0 1-3 0 1-3-3-3 1-1-1-1 1-1 0-4 1 0-1-1 0-5 1-1-2 0 0-2-2-2 2-1 0-2 2 0 0 1 2-1 1-5 2 2 2-3 3 1 0-3 2 0 0 1 1-2-1-3-1 0 1-2z",395,505,28,45],["M366 513l-5 1-3-3 1-4 0 1 2 0 0-1 2 0 0-2 2 0 0 1 0-1 2 0 1-2-1 0 6-2 4 4-1 0 0 2 0-1-2 1-2 6 2-3 0 2 1 0-1 1 4 2-1 0 0 2 1-2 0 1 1-1 1 1-1 0 1 0 0-2 0 1-2 0 0-3 0 1 3-2 0 1 2-2-1 0 0 2 1-1 1 1-2 2 1 0 1 5 2 1-1 1 3 0 0 1 1-1 0 1 0-1 0 1 3 1 3-1 2 2 0 2 2 0-1 1 0 5 1 1-1 0 0 4-1 0 1 2-1 1 3 3-1 3 3 0 0-1 0 2 4 2-1 0 0 2 2 2-1 0 0 2-2-2-3 0 1-1-2 1 0 2 0-1-1 1-4-1-2-7-1 1-2-5-2 1 1-3-1 1-1-1 1 3-3 0-1-4-3 0 0-1-1 1-1-1 1-1-1 0 1-2-1-3-4 0 1-2-4 1 0-2-2-1 1 0 0-2-4 0-1 1 0-1-2 0 1-1-1-1 0 1 0-1-3-1 0-4 1-1 2 2 0-1 2 0 0-4-1 0 1 0-1-1 1 0 0-2z",358,501,49,54],["M379 538l1 0-1 1 1 1 0-1 0 1 1-1 0 1 3 0 1 4 3 0-1-3 1 1 1-1-1 3 2-1 0 2 4 4-1 4-1-1 1 2-2 1 0 4-1 1 2 1-2 2 2 2-1 4 1 1-1 1-4 0-2 2-2-1 0 1-3 0 0 1-2-1-2 2 0-1-2 0-2 2-4 0 0-2 0 1 2-2 3 0 6-6-1 0 1-1 0 1 0-4 1 2 2-2-2-3 1 0 0 2 0-1 1 1 1-1-1 0 1-1-1 1-1-1 1 0-1-1 1 0-1 0 1 0 0-2-1 1 0-3 0 1-1-1 3-2-1-3-1 0 1-4-1-2 2 0-5-2 1-1-1 0 0-3-1 0 1-1 1 1z",368,537,26,39],["M359 507l-1 4 3 3 5-1 0 2-1 0 1 0-1 1 1 0 0 4-2 0 0 1-2-2-1 1 0 4 3 1 1 1-1 1 2 0 0 1 1-1 4 0 0 2-1 0 2 1 0 2 4-1-1 2 4 0 1 1-1 4 0-1-2 1 1 0 0 3 1 0-1 1 5 2-2 0 1 1-1 0 1 0-1 5 1 0 1 3-3 3-2-2-3 0 1 1-5 1 1 0-1 0 1 1-1 1-4 0-1 1-5-2-3-3-1 1-1-1 1-1-2 0 1 0-1-1-1 1 1-1-2 0 0-1-2 0 0 1-1 0 1-1-1 1-1 0 1-1-1 1 0-1-1 1 0-1 0 1 0-1-1 1 0-1-1 1 0-1-2 1 0-1-1 1 0-2-1 0 1 0-1 0 0 2-2 2-2-2-1 2-1-1 1-1-1-3-2 0 0-3 2-1-2-2 1-1-1-3 3-2-1-1 2-1 0-2 1-1 1 1-1-4 5-2-1-9-2 0 0-4-1 0 1 0 0-2-1 0-1-3 2 0 0-1 1 1-1-1 1 1 1-2 5 0 0 1 0-1 0 1 3-1-1 1 4-1 0-1 1 0-1 1 4 0-1 1 2-1zM355 569l8-9 2 1 0-1-1 4-4 4 0 5 1 0 1 4-2 0-3 3-4 1 0-2-1 0 1-2-3 1 1 0 0-2-1 0 1-3 2 1 2-5z",334,506,49,75],["M393 551l1 0 1 3 3 0 0 1 1-1 1 1 1-3 1 0-1 1 3 0 1 2 2-2 1 4-2 0 1 0 0 3-1 0 1 1-1 0 3 1 0 1 2-1 0 2 3 1-1 3-1-1 0 1-4 0 0 2-1 0 1 3 2 1-2 1 2 2-1 3-1 0 1 1 0 5-1 0 1 3-4-1-1 3-3 0-1 1 0 2 1 0-1 1-1-1 0 2 1 0-1 1 0-2-3 0 0 1-1-1 0 1-4-1 0 1-2 0-1-1 2-5-2-1 0-2-2 0 0-2 2-1 2-5 3 1 1-1-1-3-2 0 0-4-1-1 2-1-1-1 1-4-2-2 2-2-2-1 1-1 0-4 2-1-1-1 0-1 1 1 0-2z",386,551,28,46],["M385 572l5-1 1 1 0 4 2 0 0 2 1 0-1 2-3-1 0 2-4 4 0 2 2 0 0 2 2 1-2 5 1 1 2 0 0-1 3 0 0 1 0-1 0 1 1-1 0 1 4-1 0 5 4 4 1 0-1-1 2 1-2 2 1 2 0-1-2 1 1 0-1 1 0 2 0-1 1 1-2 0-1 3 0-1-3 1-1 4-2 0 1 0-1 0 1-2-8-1-3-3 0 1-1-1-1 1-2-2 0-3 0 1-1-2 0 1 0-1-2 0 3-3-1-1-1 1 1-1-2 0-1-2-3 0 1-1-1-1-1 1-3-5-3 1 1-3 2-1-2 0 1 0-1-1 1-1 1 1 2-2-1-2-3-1 2-2 1 1-1-2 0 1 0-1 4-1-2 1 1-1-2-1 0-2-2 0 1-1 0 1-2-2 0-2 1-1 0 2 4 0 2-2 2 0 0 1 2-2 2 1 0-1 3 0 0-1 2 1 0-1zM401 591l4-1-1 0 1 2-2 0 1 0-1 2 0-1-3 1 1-3z",366,571,39,47],["M339 509l1 3 1 0 0 2-1 0 1 0 0 4 2 0 0 4 1 0 0 5-1 1-2 0 0 1-1-2-3 3-3 0 0-1 0 1-2 1 0-1-1 2-1-4-1 0 1-1-2-2-4 0 0-3 0 1 0-1-3 1 0 2-3 0-1 3-2-2 1-1-9-2-1 5-2 0 1 3-1-1 0 1 0-1-1 1-4 0 1 3-5 1 0 2-2-1-1 1 0-1-2 1-1-1 0 1 0-4 2-1 0-2-2 0 0-1 4-2 3 0-1-2 1 0-1 0 1-6-4-3-1-3 3-1-1 2 2 2 5 1 1-2 5-1 0-1 4 1 0 1 9 0 1-1 0 1 4-1 0-1 0 1 5 0 4-1 3-3 3 0 0-1z",289,509,55,28],["M293 513l-2 0 0 1 5 5-1 4 1 4-3 0-4 2 0 1 2 0 0 2-2 1 0 3-4 0-1 1-1-2-1 1-5-1-1 2 1 1-2 0 0 2-3 3 0-1-2 0-1 3-1 0 2 1 0-1 1 3 0-1-4 1-1 2-5 0-1-1-1 2-1-1-3 0 0 1-3-1 0 2-4 2 1 1 0 2-2 2 1 2-3 2-1 2 1 0 0 2-2 0 0 2-1 0 1 3-1 0-1 3-1-2-2 2-2-1-1 1-1-3-1 0 1-4-3 1-1-1 1-2-2-1 2-2 0-2 1 0-2-2 1-1-1 0 0-2 6-1 2-2-1-1 3-1 3-3 0-2 1 1 2-2-1 0 1 0 1-3 2 0 3-4 3 0 5-8 0 1 4-4 4-1 2-3 0-3-2-2 2 0 0-1 3 1-1-2 3 0 0-1 3-1 4 0 0-1 2 0 3-3 2 2 1-1 0 1 1-1 0 1 1-1 1 1 3-1 0 1-3 0 0 1zM293 482l0-1-1 1 0-1 1 1 0-2-1 1-1-1 0-2-1 0 1-2-1 0 3-3 1 1 1-1 4 4 0-1-1 1 0 3-1-1-1 1 1 0 0 2-1-1-3 1zM283 488l-2-1 0-2 1-1 1 1 1-2 1 1 0-1 0 1 0-1 2 0 0 1-2 0 0 3-2-1 1-1-1 1-1-1 1 3zM286 488l0-4 1 1 1-1 1 1-1 1 1 0-1 1-1-1 1 1-2 1zM286 490l-1-1 0 1-2 0 0-2 3 1 0 1z",229,473,70,102],["M324 522l0 3 4 0 2 2-1 1 1 0 1 4 1-2 0 1 2-2 0 1 3 0 3-3 0 2-1 0 1 4-1-1-1 3-2 1 1 1-3 2 1 1-1 3 2 2-2 1 0 3 2 0 0 2 1 0-1 2 1 1-1-1-1 1 0-1 0 1 0-1-1 1-3-1 1 2 1-1 1 1-2 2 0-1 0 1-2 0 1 2-2 0-1 2-5-2 0 1-2 0 1 1 0-1 3 0 0 2-2 1 1 1-2-1-1 4-4-1-1 3-3-3 0-2-1 1 1 0 0 2-1-1 0-3-1 0 0 2-1 0 1-1-2 0 0 1-2 0 0 2 0-1-2 1-2-3 1 4 0-1-2 1 1-1-2-1 1-1-1 0 0-3-2-2-1-11-3-3 1-7-2-2 1 0 0-2 5-1-1-3 4 0 0-1 2 1-1-3 2 0 1-5 7 1 0 1 0-1 0 1 2 0-1 1 2 2 1-3 3 0 0-2 2 0 0-1 1 1 0-1z",294,522,46,47],["M277 535l2 0 0 1 4-1 1 2 1-1 4 0 0 1 0-1 1 1 3-1 3 3-1 7 3 3 1 11 2 2 0 3 1 0-1 3-1-2 1 3-1-1-1 3-2 1-2-2-2 1 1-1 0-2-1 0 1 0-2 2 0-1-4 2-1-1-1 3-2 0 0 1-1-1-3 1 0-1-2 2-3-1 0 2-2 0 1 2-3 0-2 2-2-2-1 2-2 0 1 0-1-1 1-1-2-2 0-3 1 0-1-1 1 0-3 0 0 1 0-1-4 0 0 1-1-1 1 1-5 4 0 2 1 0-3 1 1-2-2 1 1-1-1 1 0-2-1 0 0-4-1 1-2-5 1-1-1-3-1 0 4-4-1-1 1-3 1 0-1-3 3-1 1-3 2 0 0 1 4-1 1 1 1-2 1 1 5 0 1-2 3 0 0-1 1 1 0-2-3-1 1 0 1-3 2 0 0 1 3-3 0-2 2 0-1-1 1-2zM260 584l1-4-1 1-2-2 0-2 2 0 0 2 1-1 1 2 0-2-1-1-1 1 1-1-1-1 2 0 0-1 1 1-1 6 1 0-3 1 0 1zM265 586l0-1-4 1 0-2 2-1 0-3 2 1-1 1 0 1 1-1 0 2-1 0 1 1 0-1 2 0-2 2zM278 580l-1 0 0-2 1-1 1 1 2-2-1 3-2 1zM291 576l-2-1 0-3 3 2-1 2zM254 578l-1-1 3-3 1 2-3 2zM286 577l0-2 3-1 0 2-3 1zM292 572l-2 0 0-2 3 0-1 0 0 2z",244,535,58,51],["M230 556l0 2 1 0-1 1 2 2-1 0 0 2-2 2 2 1-1 1 1 2 3-1-1 3 1 3 4 1 2-2 1 2 1-3 1 0-1-3 1 0 0-2 2 0 1 1-1 1 1 3 1 0 0 2 1-1 1 6 0-1 1 1 1-1-1 2 3-1-1 1 1 3-2 1 1 4-1 0 1 0-1 0 0 3-3 1 0 1-1-1 2 6-2 0 1-2-4-1 1-1-1 1-3-1 1 0-1 0 0-2-1 1-4-4-2 2 1 1 0-1-2 0 3-2-1-1-1 1 1-2-3 1 1-2-3 1 0 1 0-1 0 1-3 0 0 1-1-1-1 2-2 0-2-2 1 1-2 1 1 1 0-1-2 1 1-2-2 2 1-1-1-3-1 2 1 1-2 1 1 1-2 0-2 2-1 0 1-1-1 1 0-2 0 1-3 0 0-3 0 1-2-1-3-3-2 2 1 0-1 0 0 2-4 3 1 0-2-2 0 1 0-1 2 1-1-1 1 0 0-3-1 0 1-2-2-1 0-3 2-1 0-4-2-3 1 0 0-3 2 1 0-1 4-1-1-1-3 0 0 1-1-1 3-2 0 1 5 0 0 1 1-1 0 2 2 0 0-1 0 1 1-1 4 1 1-2 3 0-1-2 1 1 2-2-1-1 1-1-1 0 3-1 2-2 0-2 2 0 0-1-1 1 0-2 3 1-1-1 2 0-1 0 1-1zM251 597l-1-1 0-4 1 1 0-1 2 0 0 1 1-1 2 3 3-1 0-2 1 1 2 0 0-1-1 2-1-1-1 2 0-1-2 1 1 0-1 1 1 1-2 0 0-2-2 0-1 2 0-1-2 0 0 1zM210 570l-1 0 0-2 0 1 4-1 0 1-3 1z",197,556,65,42],["M341 580l6-1-1 0 1-1 0 2 3 1-2 2 1 0-2 6 1 0-1 0 1 0 0 2 0-1 1 1 0-2 3 3 0 3-3 2 0-1 1 1-1 1 2 0 0-1 0 1 0-1 0 1 0-1 2 1-2 0 3 0-2 2-4 1 0 1-1-1 0 2-2 2-2 0-1 2-3 0-1 1 1 1-1 2-2 0 1 0-1 0 1 1-1 1 0-1-5 0 0-2-1 0 1 0-1-1 1-1-1-2 1 0-2 0 0-1-3 1-1-7-3-1 0 2-4 0 0-2-8-1 1-2-1 0 1 0-1-1 1-3-1 0 4-5 1 1 1-2 4 0 0-1 2 2 3 0 0-2 4 0 1-3 5 0 1 1 0-1 3 0 0 1 2 0 0-2z",310,578,44,35],["M329 582l0 2-4 0 0 2-3 0-2-2 0 1-4 0-1 2-1-1-2 3-3 0 0-1-2 0 2-1 0-8-3-1 1 0-1-1 2 0 2 2 1-1-1 1 1 0 3-4 1 1-1-1 3-1-1 0 0-2 0 1 1 0-1-1 1 1 1-1-1 2 2-1 0-2 3 0 0 1 1-1 0 1 2 0 0 1 0-1 1 1 1-1 0 1 0-2 2 1-1 0 1-1-1-1 2 0 0 4 1 0 0-2 0 1 1-1 2 1 0-1 0 4 2 0 2 2 2-1 1 5-2 0 0-1-3 0 0 1-1-1-5 0-1 1zM337 562l1 0-1 4 1 1-1 1 0-1-2 1 1-2-2 1 0 2-1 0 0-3 0 1 0-1-4 1 1-2 1 1-1-2 3 0 1-2 1 1 2-1z",306,562,35,27],["M264 608l5-3 2-3 0-2-1 0 0-1 1 1-1-2 2-1-1 0 0-2 2 0 1-5 3-3 3 0 0-3-1 0 0 1 2-2 7 11 0-1 1 1 1-1 0 1 0-1 3-1 0-1 1 1 2-2 1 1 0-1 0 1 3-1 0 1 3 0 0 1 1-1 0 1 3-4 4 1-1 2 1 0 0 2-1 0 1 2-1 1-3 0 0 1-2-1-2 3 0-1 0 1 0-1-4 0 0 1-1-1-1 1-3-1-1 3-2-1 0 2-3 3 0 2-2 0 0 3-1 0 1 3-1 0-1 3-2 0 0 1-1-1-1 1-4-1-1 1 1 0 0 3 3 2 0 2-5 3 0 3-3 3-3-2 0 2 2 2 0 2-1 0 1 4 1 0-2 3-6-1 1 0-1 1 1 1-2 0 0-2-1 0 2 0-1-2 3 1-5-5-2 2 1 0 0-3 0 1 3 0-1-1 1 0-1 0 0-1 1 1 0-2-1 0 2 0 0-1 0 1 0-1-3-1 1 0 0-2-1 1-1-1 1-1 1 1 0-1 0 2 2 1-1-1 1 1 1-1-2-1 3-1-1 0 1 0-1-1 1-2-3 1 0-2 2 0 0-1-3 0 1 0-1 1 0-1-1 1-2-1 2-2-1-1-1 1 0-2 1 0-1 0 1 0-1-1 1-1-1 0 2-1-2 0 1-1-1 1 0-1-2 0 0 1-1-1-1 2-4 1-2 3-1 0 1-1-1-1 0 1-2 0-2 2 4-4 1 1 1-1 0 1 1-1-1-1 1 1 1-2 0 1 1-1 1 1 0-2 2 0 3-3 0 1 0-1 2 0 0-2 4-3zM282 580l-1 0 0-1 2 0-1-4 1 1 1-1 1 4 1 0-4 1zM285 585l-1 0 0-3 1 1-1-3 2 0 0 2 2-1-3 4zM288 580l-3 0 0-1 3-1-1 0 1 1-1 0 2 0-1 1zM267 593l-1-1 3-3 0 2-1 0 1 1-2 0 0 1z",243,575,68,70],["M307 597l0-1 3 0 2 2 0-1 0 1 1-1 0 1 5 0 0 2 4 0 0-2 3 1 1 7 1-1 4 1-1 0 1 1-1 1 1 4 5 0-4 8-1 8-6-7 0-2-2 0-3-4-3 0 0-1-3 0 0-1-8 2 0-3-1 1 1 1-1 0 2 1-5 2 0 1-1-1 0 1-4 1 1 1 2-2 0 1 0-1 1 1 1-1 0 1-5 1-1 1 1 1-2-2-1 1 1 0-1 0 0 2-2 1 2 0-1 1 1 1-1 0 1 1-1 0 0 2 1 0-2 1 0 3 0-1-2 0 0 2-3 2 1 0-1 0 1 1-1 0 0 2-3-1-1 2 0 5 1 1-3 1 1 2-1 1 2 0 1 4-1-1-1 1 0-2-1 0 1-1-1 1-2-2-1 2 0-2-3 3-3-3-2 0 1 1-3 1 1 0-1-2 2-2-1-1 3-1-1 0 1-2-3 0 2-3-1 0-1-4 1 0 0-2-2-2 0-2 3 2 3-3 0-3 5-3 0-2-3-2 0-3-1 0 1-1 4 1 4-1 1-3 1 0-1-2 1-4 2 0 0-2 3-3 0-2 2 1 1-3 1 1 8-1 0 1 2-3 2 1z",268,596,68,58],["M189 594l0-1 2 0 0 1 3-1 1 2-3 1 2 0 1-2 2 0-1 1 1-1 1 2 3-4 2 0-1 0 1 0 0 2-1 0 1 0-1 0-1 6 1-1 0 3 1-1-1 2 1-1 2 6 1 1 1-1 0 1 1 0-1-1 0 1 3 0-1 1 1 3-1 0 0 2-5 0 0-1-1 1-1-1 0 1-3 1-1 5-2 1 1 3-1 1 1 1-2 0 1 3 2 1-1 0-1 4-5-3-2 0 0-1-1 4 0-1 0 1 0-1-1 1-2-1-1 1 1 1-3 1 1 3-5 0 1 0-1-1 1 0 0-3-3-3 0-4 2-1-1-1 1 1 1-1 0-2 1 2 1-1-1-1 2-1-1-1 1 1 2-2 0-3-3-1-3 2 1-1-2 0 0-1-2 0-2-2-4 0 0 1-1-1-3 1-1-1-1 1 0-1 3-1 0-1 1 1 1-3 0 1-1-1-1 1 1-2-1 1-1-1 3-1 2-3 1 0 0 2 2 0 0 2 1-1 4 0-1 0 2-1-1 0 1-3-3 1 0 1 0-1-1 1-2-2 4 1 4-5-1-1 1-4 2 0 1-2 3 1 2-2z",163,592,47,48],["M163 617l1-1 1 1 1-1 3 1 0-1 4 0 0 1 6 2-1 1 3-2 3 1 0 3-2 2-1-1 1 1-2 1 1 1-1 1-1-2 0 2-1 1-1-1 1 1-2 1 0 4-3 0-1-3-2 0 1 0 0 2-5 3 3 2 0 3 2 2-7-1-5-5 1-3-6-2 0-4-2-1 1-3 3 3-1-3 0 1 1-1-1 0 1 0-1 0 1 0 0-2 1 0-1-1 1 0-1-1-1 1-2-2 1-1-1-1 2 0 0 2 0-1 1 1 0-2-1 0 0 1 1-1-1 0 1-4 1 2 2-2 2 2-2 2 1 1 1-1-1 1 2 1 1-1z",152,612,32,30],["M147 622l0-1 1 1 0-2 1 0 0 2-1 0 2 0-1 0 1 1 0-1 3 0 0-1-1 5 2 1 0 4 5 1 1 1-1 3 5 5 6 1 0 2-2 0-3 3 1-1 1 0 0 2 1-1 0 1 2 0 2-2 4 1 1 7-1 0-1 3-3 0 1 1-2 2-2-1 1 1-2 0 1-1-2-1 0-2 3-2 0-2-1 0 1-1-1-1-2 0 0 1-2-1-2 2-3 0-1 3-1-1 0 3-3 1 0 2-4 2 2-2 0-2 1 0-1-3 2 0-1 0 1 1 2-4 0 1-1-1 0 2 0-1 0 1-2 0 1-1-2-1 1 0-2-2 1-1-2 0 0 1-2-2-1-5-1 1 0-4 1 1-1-3 2-1-1-1 2-1 1 3 1-1-1 4 1-2 0 1 1-1 2 2-1 0 0 3-1-1 1-1-1 0 0 3 1 0-1 2 1-1 2 2 2-2 0 1 0-1 0 1 4 1-1 0 1 0-2-2 1 0-1-2-1 0 1-5-2-2-3 1-3-3 1 2-2 0 1-1-1 0 1-1-1-1 2 0-1 0 1-1-2 0 0 1-1-1 1-1-1 0 0 2-2 0 1 0-1 1 0-2 0 1 2-1-2-2-1 1 1-1-1-2 0 2-1-2 0 1 0-1-1 1-1-1 0-2 1 0-1-1 1 1-1-1 1 1 0-2 0 1 1-1 0-1 0 1 0-1-1 1-1-1 0-1 1 1-1-3 3 1zM137 569l-1-1 1 1-1 0 1 0-1 1 0 1 1-1-1 1 1 0-1 4-1 0 1 0-1 0 1-1-1 0 1-1-1 0 1 0-1 0 1 0-1 0 1-1-1-1 1 0-2 2 0-1-1 1 1-1-1-1 1 0-1 0 0 2 0-1 0 1 0-1-1 1-1-1 2-1-1 0 0-2 1 0-1-1 2-1 0 1 0-1-1 1-1-1 1 0-1 0 2-2 0-2 1 1 0-2-1 1-1-2 0 1 1-1 1-4 0 1 2 0 2-2-1-1 2 0-1 0 1 1 1-1-1 1 1 0-1 0 1 0-1 0 1 0-1 1 1 0-1 1 1 1-2-1 1 1-1 1 1-1 1 1-1 1 1 0-2 2 1 1-4 3 1 0-1 0 1 2zM112 661l-7-2 0-1 2 2 1-1 0-1-1 1 0-2 1 1-1-1 1 0-1-1 1-1-1 0 0-4 2 0 0 2 1-1 1 0-1 1 1-1 1 1 1-1-1-1 2-1-1 1 1 1-1 0 1 1 1-1-1 1 1-1 0 4 2 2-4-1-1 1 1 3 0-1-1 1zM130 586l0-2 0 1 0-1 0 1-1-1-1 1 1-11 1-1 1 1-1 1 2 0 0-1 1 2 0-2-1 1 1-1-1 0 2 1-1 1 1-1 2 1-2 1 1 0-2 2 1 0-1 4-3 3zM124 649l-1 0 1-4-1 1 1-1-3-3 0 1 1-2 0 1 0-1 0 1 2-1-1 0 0-3 2 1-1-1 1-1-1 0 2-1-1-1 1-3 0 2-1 0 1 0-1 7 1-1 3 0-1 0 1 1-2 2-2-1 1 0-1 0 1 0 0 2-1 0-1 5zM137 632l-2-1 1-1 0 1 0-1 0 1 2 0-1-3 2 1-1 0 1-1-1 0 1 0-1 0 1-6 0 1 3-1 0-1 1 1 1-1-1-1-1 1 0-1 2 0 0 2 0-1-2 2 1 2-2 1 1 1-5 5zM150 605l-1-3-1 1-1-1 1 0-1-1 2 1-1-1 1-4 4 1-2 2 3 1-2 0 0 1 1-1 1 1-3 1-1 2zM119 650l-3-3 1-1 1 0 0 2 1 0-1-2 1 2 0-2 1 0-1 4zM126 628l-2-2 3-1 1 2-2 0 1 0-1 1zM122 648l0-1-2 0 1 0-1-1 0-1 1 1 0-2-1 0 1-1 2 2-1 0 1 1-1 0 0 2zM116 652l-1-4 0 1 1-1 0 2 0-2 2 2-2 2zM138 622l-1 0 1 0 0-4 1 0 0 4-1 0z",105,555,72,107],["M207 631l2 2 0 3 2 1 0 2 2 2-1 1 1 5 3 1-1 1-1-1-2 2 0 3-3 1 1 1-3 2 0 4-4 1 0 6 2 2 0 2 2 1-3 3 0 2 1 0 1 4 1 0-4-1-2 3-3-1-1 2-7 0-4-4-2 2-6 1-2-3 6-6-1 0 0-2 0 1 1-1-1-1 1 0 0-2 3-1 0-3-1 0 1-1-1-1 0 1 1-1-1-1 4-4-1-1-7 2 0-2 4-1 2-2 0-4 1-1-5-5-2 0 1-1-1 1-1-5 4 0-1-3 3-1-1-1 1-1 1 1 2-1 0 1 1-4 0 1 8 3 1 2 2 0 2 2 1-1 0-3-2-2 1 0-1 0 1-2 2 0 0-1 3 1zM176 670l0-1 0 1-4-1 0 2-1 0 1-2-2-1 1 1-1 0 0 2 1-1-1 4-1-1-1 1 0-1-1 2 1 1-1-1-2 2 1 0 0 2 0-1-2 2-1-1 0 2-2-1 1 0 0-2-1 0 1-1-2 1 1 0 0-2 4-1-4-1 1-6 2-2-2-2 1-1 0 1 0-1 0 1 7-1 0 5 0-1 2 0 3-3 2 0 0 1 1-1 0 1 2-2 0 3-2 2 1 1-2 2-1-1zM179 663l-1-4 1 1 1-1 0 4 0-1-1 1z",160,630,56,55],["M224 606l2 0-1 0 1-1 2 2 1-1-1 1 4 4 0 6 0-1-1 1 0 3-3-1 0 2-2 0 0 2 0-1 0 1-4-1 1 5 3 1 2-2 0 1 1-1 0 1 0-1 2 1 0-1 1 2 0-1 0 1 1-1 0 1 1-1 0 1 2 0 0-1 2 1-1-1 2 0-2 1 1 1-3 3 1 0-1 2 4-1-2 3 0-1 0 1 3 1 0-2 0 2 1-1 1 1 0-2 1 0-1 1 1 1-1 1-2-1-1 1 1 1-2 2 2 0 1 2 0-1 1 1 0-1 4 1-1 1-2-1 0 2-1-1 1 0-1 0 0 2 0-1 1 1-3 2 1 1 0-1 1 1 1-1 0 1-3 1 0 1 0-1-1 1-1-1 1 0-1 0 0 2 0-2-1 1 1 2 0-1 0 1-2 0 1-4-3 0 0-1-2 0 0 2-2 2-1-1-6 1 0-3-2-1 0 1-4 1-2-3-2 0 0-2-1 0 1-4-1 0-1-4-2-1 0-3-4-3-3 1-1 2 2 2-1 4-6-4 1-4 1 0-2-1-1-3 2 0-1-1 1 0-1-4 2-1 1-5 3-1 0-1 1 1 0-1 1 1 0-1 0 1 5 0 0-2 1 0-1-3 1-1 1 1 1-1 1 2 7 0-1-1 5-4z",195,605,51,48],["M223 651l0 1 3 0 0-1 4 1 2-2 0-2 2 0 0 1 3 0-1 4 2 0-2 1 1 1-2 0-2 2 0 3-2 1 0-1-1 2 0 3 1-1-1 0 2 2-2 0 0 1-1-1 0 2-1 0 2 0-1-1 1 1-1 1 1 0-2 1 0 2-1 0 1 1-1 0-2 4 1 1-1 0-4 16 1 0-1 0 1 8-1 0 0 4-1 0 1 0-1 1 1 0 0 2-2 1 0 2-1-1 1 0-1 0 0 3-1 0 1 2-1 0 0 3-1 0 0 3-1 0 0-2-3 1 0-3-1 1-2-2 1-8-1-1-2 1-1-2-1 1-2-1 0-4-2-1 1-1-3 0-2-2 1-3 1 0-1 0 0-2-4-1-1-4-3-3 1-1 6 0 1-2 3 1 2-3 0 1 0-1 4 1-1 0 0-2-2-2 0-2 3-3-2-1 0-2-2-2 0-6 4-1 0-4 3-2-1-1 3-1 0-3 2-2 0 1 2-1 1 2 4-1 0-1 2 1 0 2z",190,648,48,74],["M186 681l5 4-1 2 3 2 1 4 4 1 0 2 1 0-1 0-1 3 2 2 3 0-1 1 2 1 0 4 1 1 2-1 1 2 0-1 0 1 1-1 0 1 0-1 2 1-1 8-3-1-3 4 1 3 3 0-2 3 3 0-3 3-2 0-3 5-2 0-2 2-1-1-4 4-1-1-1 2-1 0 1-1-1-3 0 1 5-5-1-3 2-1 0-6-1 0 0-3-3-2 0-5 0 1-1-1-1 1-2-3 4-1 1 1-1 1 1 1-1 0 3 0 1-4 1 0-1-3-2 0 0-1-1 1-1-2-3 1-1 2 1 1-3 3 1 0 0 2-2 1 1 0-1 1 1-1-1 1 1 9 1 2 4 2-2 2 1 2-2 0 0 1-2-1-1 1-1-1 1-1-3-3 0 1 0-1-1 1 0-1-1 1 0-1-5 0 1 0-1 1 0-1-2 0-1 1 1-4 0 1 0-1-2 0 0-1 1 1 0-2-3-3-1 1 2-2 1 0 0 2 0-1 1 1 3-1 1-4 1 0 0-8-3-2-1-3-2 1 0-5 2-2-1-6-1 1 0-2 1 0 0-1-1 1 1-1-1-4 4 0 1 1 0-1 2 0 0-2 2 2 3 0 0-1 3 0 2-2zM183 779l0-1 0 1 0-1-1 1-3-1-2-5 0-3 2 0 2-3 2 0 0 1 2 0 1 2 3 1-1 5-2 2-2 0 0 1-1-1 0 1zM200 758l4-10 1 0 1 3-1 0 0 5-1 1 1 1-1 0 0 4-1 1-1-1-1 3 0 6-4 2-1-1 1-1-1-4 2-1 2-8zM168 686l-2-2 0-3-1 0 2-1-1-1 4 1-1 0 1 3-1 0-1 3zM150 709l-2-2 1 0 0-2 2-2 2 0 0-3 1 2-1 0-1 3-1-1 0 4-1 1zM157 700l-2-2 1-1-2 1 1-2 3 2 1-1 0 2-2 0 0 1zM170 769l-1-2 1 0-2 0 1 0-1-2 0 1 3 0 2 2-3 1zM170 677l1-2 0 1 0-1 2 0-1 2-2 0z",148,675,62,104],["M196 75l1 0-1-3 3 0 4-5 2-6 1 0 0-3-1 0 1-2 2 0-1 1 3 3 2-1 2 8-1 2 1 0-1 1 1 1-4 7-1 0 0 3-3 2-1 3-3 1-6-1 0 4-3 0 2 2 0 2 1 0-1 0 0 2-3 0-1 2-1-1-1 1-1-2-3 1 0-2-1 1 2 4-5 1-1 1 1 3-6 2 1 1-1 0 0 2 1 0-9-2-2 2 0 2-1-1-1 1 5 5 1 5 2 2 2 0-1 0 1 4-3-1 0-2-4-3-2 2 1 2-3 1 0 4-1 0-2 4 0 3-2 1 1 1-2 0 0-1 0 1 2 0 1 4 1 0 1-3 2 0 1 3-4 4-5 2-2 4-3 0-1 2-3-1 1-7-1 1-1-2 2-1-2 0 1-1-1-2 1 0-2 0 1 0-1-3 1 0 0-2 3 1-1-1 2-2-1 1-1-3 2 1 0-2 2-2 3 0-1-1 2 0-1 0 2-1 1-3-2-1 0-4-3-6 0-5 2 2 4-3 2 2 1-3 4-3 0-3 1 1 1-1-1-1 1 1 0-1 3 1 1-2 1 1 2-2 0-2 0 1 3-1 2-4-1-2-2 0-2-2-2 1-2-1-1-2 1-6-2-1 1-4 2 2 1-1 6 0-1 1 4 1 1 1-2 0 0 4-1 0 4 3 6-2 2-3 3 1-3-3 5-5zM161 77l-1-1-2 1-2-1-1-1 1-2 7 1 1 1-3 2zM115 147l0-3-1 0 0-2 1 0-1-1 1-4 1 0 1 1 0 4-1 0 0 4-1 1zM174 124l2-2-1-2 0 1 2-2 1 1 0-2 2-1-1 1 1 0 0 2-3 3-3 1zM184 84l-2-1-1 1-1-3 3-1 1 4zM110 138l-2-2 4-2 1 3-2-2 1 2-2 1zM101 93l0-2 3-1 1 2-4 1zM108 142l-2-2 2-2 1 3-1 1zM165 123l2-1 1 2-1-1-1 1 1 0-3 0 1-1zM167 86l-1-1 1-2 1 1-1 2zM124 140l1-3 1 0-1 3-1 0zM183 78l-1 0 0-2 2 1-1 1zM181 117l-1 0 0-2 1 0 0 2zM104 139l0-2 1 0 0 2-1 0zM104 145l-1 0 1-3 0 3z",101,56,113,100]];/*@end*/
+function load(){ try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch(e){ storageOK = false; return null; } }
+function normalize(d){ d.settings = Object.assign(seed().settings, d.settings || {}); d.past = Array.isArray(d.past) ? d.past : []; return d; }
+const saved = load();
+let D = normalize(saved || seed());
+let saveTimer = null;
+function saveNow(){
+  try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, D, {menu:D.menu.map(stripPhoto), past:D.past.map(stripPhoto)}))); storageOK = true; } catch(e){ storageOK = false; }
+  syncPhotos();
+}
+
+/* ラベル写真は容量の小さい localStorage ではなく IndexedDB に置く。
+   IndexedDB に書けたことを確かめた写真だけ localStorage から外し（印 lb を残す）、書けなければ今までどおり一緒に保存する */
+let photoDB = null, photoBusy = false, photoAgain = false;
+const photoSaved = new Map();
+function stripPhoto(m){ if (!m.label || photoSaved.get(m.id) !== m.label) return m; const o = Object.assign({}, m, {lb:1}); delete o.label; return o; }
+const idbDone = q => new Promise((res, rej) => { q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+const txDone = tx => new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
+async function openPhotos(){
+  const q = indexedDB.open(store("izk-photos"), 1); q.onupgradeneeded = () => q.result.createObjectStore("label");
+  const db = await idbDone(q); const st = db.transaction("label").objectStore("label");
+  const [keys, vals] = await Promise.all([idbDone(st.getAllKeys()), idbDone(st.getAll())]);
+  return {db, keys, vals};
+}
+async function hydratePhotos(){
+  try {
+    const got = await Promise.race([openPhotos(), new Promise((_, rej) => setTimeout(() => rej(new Error("photo db timeout")), 3000))]);
+    got.keys.forEach((k, i) => photoSaved.set(k, got.vals[i])); photoDB = got.db;
+  } catch(e){ console.error(e); return; }
+  for (const m of [...D.menu, ...D.past]) if (m.lb) { if (!m.label && photoSaved.has(m.id)) m.label = photoSaved.get(m.id); delete m.lb; }
+  saveNow();
+}
+async function syncPhotos(){
+  if (!photoDB) return;
+  if (photoBusy) { photoAgain = true; return; }
+  const want = new Map([...D.menu, ...D.past].filter(m => m.label).map(m => [m.id, m.label]));
+  const put = [...want].filter(([id, v]) => photoSaved.get(id) !== v), del = storageOK ? [...photoSaved.keys()].filter(id => !want.has(id)) : [];
+  if (!put.length && !del.length) return;
+  photoBusy = true;
+  let ok = false;
+  try {
+    const tx = photoDB.transaction("label", "readwrite"), st = tx.objectStore("label"), done = txDone(tx);
+    put.forEach(([id, v]) => st.put(v, id)); del.forEach(id => st.delete(id)); await done;
+    put.forEach(([id, v]) => photoSaved.set(id, v)); del.forEach(id => photoSaved.delete(id)); ok = true;
+  } catch(e){ console.error(e); }
+  photoBusy = false;
+  if ((ok && put.length) || photoAgain) { photoAgain = false; saveNow(); }
+}
+function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 120); try { push(); } catch(e){ console.error(e); } queueCards(); }
+function saveLocal(){ clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 120); }
+
+/* ---------- cloud sync (Firebase) ---------- */
+/*@card*/const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD776ALX5RGbQ18EiWx09n6E8E2DprwX7Y",
+  authDomain: "oaiso-200bf.firebaseapp.com",
+  projectId: "oaiso-200bf",
+  storageBucket: "oaiso-200bf.firebasestorage.app",
+  messagingSenderId: "1001871885964",
+  appId: "1:1001871885964:web:a3c9b2e91f95e9925a9da9"
+};
+const FB_VER = "10.12.5";/*@end*/
+const SHOP_KEY = store("izk-shop");
+const COLLS = ["menu", "customers", "sales", "open", "config"];
+let shop = null; try { if (!DEMO) shop = localStorage.getItem(SHOP_KEY); } catch(e){}
+const S = {db:null, fv:null, unsub:[], base:null, ready:false, got:new Set(), status:"off"};
+const tid = table => "tbl_" + encodeURIComponent(table).replace(/[.%~*'()!]/g, "_");
+function stable(v){
+  if (Array.isArray(v)) return "[" + v.map(stable).join(",") + "]";
+  if (v && typeof v === "object") return "{" + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ":" + stable(v[k])).join(",") + "}";
+  return JSON.stringify(v === undefined ? null : v);
+}
+const clean = o => JSON.parse(JSON.stringify(o));
+/*@card*/function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("load " + src)); document.head.appendChild(s); }); }/*@end*/
+function setStatus(st){
+  S.status = st;
+  const el = $("#syncDot"); if (!el) return;
+  const map = {off:"", connecting:"接続中…", ok:"共有中", offline:"オフライン・あとで同期", error:"同期エラー"};
+  el.hidden = st === "off"; el.textContent = map[st] || ""; el.dataset.st = st;
+}
+window.addEventListener("online", () => { if (S.status === "offline") setStatus("ok"); });
+window.addEventListener("offline", () => { if (S.status === "ok") setStatus("offline"); });
+let fbWait = null;
+function fbInit(){ return fbWait || (fbWait = fbStart().catch(e => { fbWait = null; throw e; })); }
+async function fbStart(){
+  if (S.db) return;
+  if (!FIREBASE_CONFIG) throw new Error("noconfig");
+  const b = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
+  if (!window.firebase) { await loadScript(b + "firebase-app-compat.js"); await Promise.all([loadScript(b + "firebase-auth-compat.js"), loadScript(b + "firebase-firestore-compat.js")]); }
+  if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+  const db = firebase.firestore();
+  try { await db.enablePersistence({synchronizeTabs:true}); } catch(e){}
+  await new Promise((res, rej) => { const off = firebase.auth().onAuthStateChanged(u => { off(); if (u) res(); else firebase.auth().signInAnonymously().then(res, rej); }); });
+  S.db = db; S.fv = firebase.firestore.FieldValue;
+}
+const col = c => S.db.collection("shops").doc(shop).collection(c);
+function stopListeners(){ S.unsub.forEach(f => { try { f(); } catch(e){} }); S.unsub = []; }
+async function startSync(mode){
+  if (!shop) return;
+  setStatus("connecting");
+  try { await fbInit(); }
+  catch(e){ console.error(e); setStatus("error"); toast(navigator.onLine ? "共有に接続できませんでした" : "オフラインのため共有に接続できません。電波のある所で開き直してください"); return; }
+  stopListeners();
+  S.base = {menu:{}, customers:{}, sales:{}, open:{}, config:null};
+  S.got = new Set(); S.ready = mode === "create";
+  if (mode === "create") push();
+  for (const c of COLLS) S.unsub.push(col(c).onSnapshot(snap => applyRemote(c, snap), err => { console.error(err); setStatus("error"); toast("共有データを読み込めません（" + (err.code || err.message) + "）"); }));
+  setStatus(navigator.onLine ? "ok" : "offline");
+}
+function menuEnt(m, i){ const o = Object.assign({}, m, {ord:i}); delete o.lb; return o; }
+/* メニューから外したお酒も同じ menu に gone:true で入れる（Firestore のルールを変えずに済む） */
+function pastEnt(m){ const o = Object.assign({}, m, {gone:true}); delete o.lb; return o; }
+function ticketMeta(t){ return {table:t.table, openedAt:t.openedAt, lastAt:t.lastAt, guests:t.guests || 0, customerId:t.customerId || null, custOk:!!t.custOk}; }
+function applyRemote(c, snap){
+  const docs = snap.docs.map(d => Object.assign({id:d.id}, d.data()));
+  if (c === "menu") {
+    const all = docs.sort((a, b) => (a.ord || 0) - (b.ord || 0)).map(m => { const o = Object.assign({}, m); delete o.ord; return o; });
+    D.menu = all.filter(m => !m.gone); D.past = all.filter(m => m.gone);
+    S.base.menu = Object.fromEntries([...D.menu.map((m, i) => [m.id, stable(menuEnt(m, i))]), ...D.past.map(m => [m.id, stable(pastEnt(m))])]);
+    buildIndex();
+  } else if (c === "customers" || c === "sales") {
+    D[c] = c === "sales" ? docs.sort((a, b) => a.closedAt - b.closedAt) : docs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    S.base[c] = Object.fromEntries(D[c].map(o => [o.id, stable(o)]));
+  } else if (c === "open") {
+    const open = {}; S.base.open = {};
+    for (const d of docs.sort((a, b) => (a.openedAt || 0) - (b.openedAt || 0))) {
+      if (!d.table || open[d.table]) continue;
+      const t = {id:d.id, table:d.table, openedAt:d.openedAt || Date.now(), lastAt:d.lastAt || Date.now(), guests:d.guests || 0, customerId:d.customerId || null, custOk:!!d.custOk,
+        lines:Object.entries(d.lines || {}).map(([id, l]) => Object.assign({}, l, {id})).sort((a, b) => (a.at || 0) - (b.at || 0))};
+      open[t.table] = t;
+      S.base.open[t.id] = {meta:stable(ticketMeta(t)), lines:Object.fromEntries(t.lines.map(l => [l.id, stable(l)]))};
+    }
+    D.open = open;
+  } else if (c === "config") {
+    const m = docs.find(d => d.id === "main");
+    if (m) { if (Array.isArray(m.tables) && m.tables.length) D.tables = m.tables; D.settings = Object.assign(seed().settings, m.settings || {}); D.sampleMenu = !!m.sampleMenu; }
+    S.base.config = m ? stable({tables:D.tables, settings:D.settings, sampleMenu:!!D.sampleMenu}) : null;
+  }
+  S.got.add(c);
+  if (!S.ready && COLLS.every(x => S.got.has(x))) { S.ready = true; queueCards(); }
+  saveLocal(); scheduleRender();
+}
+function push(){
+  if (!S.db || !S.ready || !shop || !S.base) return;
+  const ops = []; const FV = S.fv;
+  const simple = {menu:[...D.menu.map(menuEnt), ...D.past.map(pastEnt)], customers:D.customers, sales:D.sales};
+  for (const c in simple) {
+    const seen = new Set();
+    for (const o of simple[c]) { seen.add(o.id); const j = stable(o); if (S.base[c][o.id] !== j) { ops.push(b => b.set(col(c).doc(o.id), clean(o))); S.base[c][o.id] = j; } }
+    for (const id of Object.keys(S.base[c])) if (!seen.has(id)) { ops.push(b => b.delete(col(c).doc(id))); delete S.base[c][id]; }
+  }
+  const seenT = new Set();
+  for (const t of Object.values(D.open)) {
+    seenT.add(t.id);
+    const bs = S.base.open[t.id] || {meta:null, lines:{}};
+    const upd = {}, lines = {}; let ch = false;
+    const meta = ticketMeta(t), mj = stable(meta);
+    if (bs.meta !== mj) { Object.assign(upd, meta); bs.meta = mj; ch = true; }
+    const seenL = new Set();
+    for (const l of t.lines) { seenL.add(l.id); const j = stable(l); if (bs.lines[l.id] !== j) { const o = clean(l); delete o.id; lines[l.id] = o; bs.lines[l.id] = j; ch = true; } }
+    for (const id of Object.keys(bs.lines)) if (!seenL.has(id)) { lines[id] = FV.delete(); delete bs.lines[id]; ch = true; }
+    if (Object.keys(lines).length) upd.lines = lines;
+    if (ch) ops.push(b => b.set(col("open").doc(t.id), upd, {merge:true}));
+    S.base.open[t.id] = bs;
+  }
+  for (const id of Object.keys(S.base.open)) if (!seenT.has(id)) { ops.push(b => b.delete(col("open").doc(id))); delete S.base.open[id]; }
+  const cfg = {tables:D.tables, settings:D.settings, sampleMenu:!!D.sampleMenu}, cj = stable(cfg);
+  if (S.base.config !== cj) { ops.push(b => b.set(col("config").doc("main"), clean(cfg))); S.base.config = cj; }
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = S.db.batch(); ops.slice(i, i + 400).forEach(f => f(b));
+    b.commit().catch(e => { console.error(e); setStatus("error"); toast("共有データへの保存に失敗しました（" + (e.code || e.message) + "）"); });
+  }
+}
+let renderQueued = false;
+function scheduleRender(){
+  if (renderQueued) return; renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    const a = document.activeElement;
+    if (a && $("#view").contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { a.addEventListener("blur", () => scheduleRender(), {once:true}); return; }
+    render();
+  });
+}
+function newShopCode(){
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const r = new Uint32Array(20); crypto.getRandomValues(r);
+  return [...r].map(x => abc[x % abc.length]).join("");
+}
+const fmtCode = c => c.match(/.{1,4}/g).join("-");
+const normCode = c => String(c || "").normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, "");
+function joinLink(){ return location.origin + location.pathname + "#join=" + fmtCode(shop); }
+function emptyState(){ const s = seed(); s.menu = []; s.sampleMenu = false; return s; }
+function joinShop(code){
+  code = normCode(code);
+  if (code.length < 20) { toast("合言葉が正しくありません"); return; }
+  if (!FIREBASE_CONFIG) { toast("共有の準備がまだできていません"); return; }
+  confirmSheet("共有に参加しますか？", "この端末のメニュー・売上・お客さんは、共有データに置き換わります。いまのデータを残したいときは、先に「バックアップを保存」してください。", "参加する", () => {
+    try { localStorage.setItem(SHOP_KEY, code); } catch(e){}
+    const old = shop ? [] : cardRefs();
+    shop = code; D = emptyState(); dropGone(old); buildIndex(); saveNow(); startSync("join"); go("tables"); toast("共有に参加しました。データを読み込んでいます");
+  });
+}
+function syncSection(){
+  if (DEMO) return `<h3>複数の端末で共有</h3><p class="small muted" style="margin:0">見本では使えません。本番のアプリでは、同じ伝票と売上を複数のスマホやタブレットで使えます。</p>`;
+  if (!FIREBASE_CONFIG) return `<h3>複数の端末で共有</h3><p class="small muted" style="margin:0">準備中です。</p>`;
+  if (!shop) return `<h3>複数の端末で共有</h3>
+    <p class="small muted" style="margin:0 0 8px">店主さんと同じ伝票・売上を、複数のスマホやタブレットで同時に使えます。電波が切れても入力でき、つながったときに同期されます。</p>
+    <div class="row"><button class="btn pri" data-act="syncStart">この端末のデータで共有を始める</button></div>
+    <div class="field"><label for="joinCode">ほかの端末で始めた共有に参加する（合言葉）</label><div class="row"><input id="joinCode" class="grow" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" style="border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px"><button class="btn" data-act="syncJoin">参加</button></div></div>`;
+  return `<h3>複数の端末で共有</h3>
+    <p style="margin:0 0 6px"><span class="chip sugi">${esc({ok:"共有中", offline:"オフライン・あとで同期", connecting:"接続中", error:"同期エラー"}[S.status] || "共有中")}</span></p>
+    <div class="field"><label for="shopLink">ほかの端末でこのリンクを開くと参加できます</label><input id="shopLink" readonly value="${esc(joinLink())}"></div>
+    <p class="small muted" style="margin:6px 0">合言葉：<b class="num">${esc(fmtCode(shop))}</b>　リンクや合言葉を知っている人は伝票と売上を見られるので、お店の人だけに伝えてください。</p>
+    <div class="row"><button class="btn" data-act="syncCopy">リンクをコピー</button><button class="btn danger" data-act="syncStop">この端末の共有をやめる</button></div>`;
+}
+/* ---------- お客さん専用のページ（card.html） ----------
+   専用QRの文字列ごとに別の置き場所を作り、地図とカードに要るものだけを写す。金額・メモ・来店の記録は載せない。
+   customers の card = 専用QRの文字列、cardName = ページに出す名前（空なら name）、cardH / cardP = 最後に載せた中身と写真の印 */
+const CARD_DROP = store("izk-card-drop");
+const newCardToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join("");
+const cardUrl = c => new URL("card.html", location.href.split("#")[0]).href + "#" + c.card;
+const cardCol = (token, c) => S.db.collection("shops").doc(token).collection(c);
+function hash(s){
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const ch = s.charCodeAt(i); a = Math.imul(a ^ ch, 2654435761); b = Math.imul(b ^ ch, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+function cardPage(c, sales){
+  const photos = {}, had = c.cardP || {};
+  const cards = sakeLog(c.id, sales).cards.map(x => {
+    const it = findItem(x.itemId); let ph = "";
+    if (it && it.label) { ph = hash(it.label); photos[it.id] = {h:ph, label:it.label}; }
+    else if (it && it.lb && had[it.id]) { ph = had[it.id]; photos[it.id] = {h:ph}; }  /* この端末で写真を読めていないだけなら、載せてある写真を残す */
+    return {key:x.key, itemId:x.itemId || "", no:x.no, name:x.name, pref:x.pref, brewery:x.brewery || "", cups:x.cups, go:x.go, firstBiz:x.firstBiz, lastBiz:x.lastBiz, rank:x.rank, ph};
+  });
+  return {data:{v:1, name:c.cardName || c.name, cards}, photos};
+}
+function readDrops(){ try { return JSON.parse(localStorage.getItem(CARD_DROP)) || []; } catch(e){ return []; } }
+function writeDrops(l){ try { localStorage.setItem(CARD_DROP, JSON.stringify(l)); } catch(e){} }
+function cardRef(c){ return {t:c.card, ids:[...new Set([...Object.keys(c.cardP || {}), ...sakeLog(c.id).cards.map(x => x.itemId).filter(Boolean)])]}; }
+function cardRefs(){ return D.customers.filter(c => c.card).map(cardRef); }
+function dropGone(refs){ const live = new Set(D.customers.map(c => c.card)); const gone = refs.filter(r => !live.has(r.t)); if (gone.length) writeDrops([...readDrops(), ...gone]); }
+function dropCard(c){ if (!c.card) return; writeDrops([...readDrops(), cardRef(c)]); delete c.card; delete c.cardH; delete c.cardP; }
+let cardTimer = null, cardBusy = false, cardAgain = false, cardErr = null;
+function queueCards(){ clearTimeout(cardTimer); if (D.customers.some(c => c.card) || readDrops().length) cardTimer = setTimeout(publishCards, 1200); }
+async function publishCards(){
+  if (shop && !S.ready) return;  /* 共有データがそろったら applyRemote から呼び直す */
+  if (cardBusy) { cardAgain = true; return; }
+  const by = {}; for (const s of D.sales) if (s.customerId) (by[s.customerId] || (by[s.customerId] = [])).push(s);
+  const jobs = [];
+  for (const c of D.customers) if (c.card) { const p = cardPage(c, by[c.id] || []), h = hash(stable(p.data)); if (h !== c.cardH) jobs.push({id:c.id, t:c.card, h, p, had:c.cardP || {}}); }
+  const drops = readDrops();
+  if (!jobs.length && !drops.length) return;
+  cardBusy = true; cardErr = null;
+  try {
+    await fbInit();
+    const run = async ops => { for (let i = 0; i < ops.length; i += 100) { const b = S.db.batch(); ops.slice(i, i + 100).forEach(f => f(b)); await b.commit(); } };
+    for (const d of drops) {
+      await run([b => b.delete(cardCol(d.t, "config").doc("card")), ...d.ids.map(id => b => b.delete(cardCol(d.t, "menu").doc(id)))]);
+      writeDrops(readDrops().filter(x => x.t !== d.t));
+    }
+    for (const j of jobs) {
+      const ph = j.p.photos;
+      await run([...Object.keys(ph).filter(id => ph[id].label && j.had[id] !== ph[id].h).map(id => b => b.set(cardCol(j.t, "menu").doc(id), ph[id])),
+        b => b.set(cardCol(j.t, "config").doc("card"), clean(j.p.data)),
+        ...Object.keys(j.had).filter(id => !ph[id]).map(id => b => b.delete(cardCol(j.t, "menu").doc(id)))]);
+      const c = D.customers.find(x => x.id === j.id);
+      if (c && c.card === j.t) { c.cardH = j.h; c.cardP = Object.fromEntries(Object.entries(ph).map(([id, x]) => [id, x.h])); save(); }
+    }
+  } catch(e){ console.error(e); cardErr = e; }
+  cardBusy = false;
+  if (cardAgain) { cardAgain = false; queueCards(); }
+}
+window.addEventListener("online", () => queueCards());
+function qrSheet(c){
+  if (!c.card) {
+    openSheet(`<h2>${esc(c.name)}さん専用のQR</h2><p>読み取ると、お客さんのスマホで自分の酒めぐり（地図とお酒カード）を見られます。飲んだお酒の名前・杯数・日付が載り、金額・メモ・ほかの方の記録は載りません。</p>
+      <div class="field"><label for="qrN">ページに出す名前（お客さんに見えます）</label><input id="qrN" value="${esc(c.cardName || c.name)}"></div>
+      <p class="small muted">QRやリンクを受け取った人はだれでも見られるので、ご本人にだけ渡してください。</p>
+      <div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok>QRを作る</button></div>`, el => {
+      $("[data-x]", el).onclick = () => custDetail(c);
+      $("[data-ok]", el).onclick = () => { setCardName(c, $("#qrN", el).value); c.card = newCardToken(); save(); qrSheet(c); };
+    });
+    return;
+  }
+  const id = c.id, token = c.card; let timer = null;
+  openSheet(`<h2>${esc(c.cardName || c.name)}さん専用のQR</h2><div class="qrbox" id="qrBox">準備しています…</div>
+    <p class="small muted" style="text-align:center">お客さんのスマホのカメラで読み取ってもらってください。お会計のたびに中身も新しくなります。</p>
+    <div class="row" style="justify-content:center"><button class="btn" data-send disabled>リンクを送る</button></div>
+    <div class="field"><label for="qrN">ページに出す名前（お客さんに見えます）</label><input id="qrN" value="${esc(c.cardName || c.name)}"></div>
+    <div class="acts"><button class="btn danger" data-stop>見せるのをやめる</button><button class="btn" data-new>QRを作り直す</button><button class="btn pri" data-x>閉じる</button></div>`, el => {
+    const cur = () => D.customers.find(x => x.id === id && x.card === token);
+    const since = Date.now(); let tried = false;
+    const draw = async () => {
+      const x = cur(), box = $("#qrBox", el); if (!x) { clearInterval(timer); return; }
+      if (!x.cardH) {
+        if (!tried) { tried = true; publishCards(); }
+        if (cardErr || Date.now() - since > 12000) box.textContent = "まだ準備できていません。電波のある所で少し待ってから、開き直してください";
+        return;
+      }
+      clearInterval(timer);
+      try { if (!window.qrcode) await loadScript("qrcode.js"); } catch(e){ box.textContent = "QRを表示できませんでした。下の「リンクを送る」を使ってください"; $("[data-send]", el).disabled = false; return; }
+      const q = window.qrcode(0, "M"); q.addData(cardUrl(x)); q.make();
+      box.innerHTML = q.createSvgTag({cellSize:4, margin:16, scalable:true}); box.setAttribute("role", "img"); box.setAttribute("aria-label", "専用ページのQRコード"); $("[data-send]", el).disabled = false;
+    };
+    timer = setInterval(draw, 300); draw();
+    $("[data-x]", el).onclick = closeSheet;
+    $("#qrN", el).onchange = e => { const x = cur(); if (x) { setCardName(x, e.target.value); save(); toast("ページに出す名前を変えました"); } };
+    $("[data-send]", el).onclick = async () => {
+      const x = cur(); if (!x) return; const url = cardUrl(x);
+      if (navigator.share) { try { await navigator.share({title:"酒めぐり", url}); return; } catch(e){ if (e.name === "AbortError") return; } }
+      try { await navigator.clipboard.writeText(url); toast("リンクをコピーしました"); } catch(e){ toast("リンクを送れませんでした。QRを使ってください"); }
+    };
+    $("[data-stop]", el).onclick = () => confirmSheet("見せるのをやめますか？", "いまのQRとリンクは見られなくなります。お店の記録は残ります。", "やめる", () => { const x = cur(); if (x) { dropCard(x); save(); toast("専用ページを消します"); } });
+    $("[data-new]", el).onclick = () => confirmSheet("QRを作り直しますか？", "いまのQRとリンクは見られなくなり、新しいQRに変わります。", "作り直す", () => { const x = cur(); if (x) { dropCard(x); x.card = newCardToken(); save(); qrSheet(x); } });
+  }, () => clearInterval(timer));
+}
+function setCardName(c, v){ v = v.trim(); if (v && v !== c.name) c.cardName = v; else delete c.cardName; }
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+
+/* ---------- business date ---------- */
+function bizDate(ts){
+  const d = new Date(ts - (D.settings.cutoff || 0) * 3600e3);
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+/*@card*/function dateLabel(ds){ const [y,m,d] = ds.split("-").map(Number); const w = "日月火水木金土"[new Date(y, m-1, d).getDay()]; return `${m}月${d}日（${w}）`; }/*@end*/
+function shiftDate(ds, n){ const [y,m,d] = ds.split("-").map(Number); const t = new Date(y, m-1, d + n, 12); return t.getFullYear() + "-" + pad2(t.getMonth()+1) + "-" + pad2(t.getDate()); }
+
+/* ---------- ticket naming: お客様の名前 or 卓番 ---------- */
+const nameMode = () => D.settings.mode !== "table";
+const unitLabel = () => nameMode() ? "お名前" : "卓";
+const HONOR = /(さん|さま|様|ちゃん|くん|サン|サマ|チャン|クン)$/;
+const stripHonor = x => String(x || "").trim().replace(HONOR, "").trim();
+function callName(label){
+  if (nameMode()) return HONOR.test(label) ? label : label + "さん";
+  return label + (/^\d+$/.test(label) ? "番" : "");
+}
+const normName = x => norm(stripHonor(x)).replace(/(サン|サマ|様|チャン|クン)$/, "");
+function custsByName(name){ const n = normName(name); return n ? D.customers.filter(c => normName(c.name) === n) : []; }
+/* 同じ名前の方が2人以上いるときは、勝手に決めずに null を返す */
+function custByName(name){ const l = custsByName(name); return l.length === 1 ? l[0] : null; }
+function custMark(c){
+  if (custsByName(c.name).length < 2) return "";
+  if (c.note) return `（${c.note.split(/\n/)[0].slice(0, 12)}）`;
+  const st = custStats(c.id); return st.last ? `（前回 ${dateLabel(st.last)}）` : "（来店記録なし）";
+}
+function openByCustomer(id){ return Object.values(D.open).find(t => t.customerId === id); }
+
+let IDX = [];
+function buildIndex(){
+  IDX = [];
+  for (const it of D.menu) for (const t of [it.name, ...(it.alias || [])]) { const n = norm(t); if (n) IDX.push({n, it}); }
+  IDX.sort((a, b) => b.n.length - a.n.length);
+}
+function parseTail(tail, it){
+  let variant = null, qty = null;
+  const vs = (it.variants || []).map(v => ({v, n:norm(v.label)})).filter(x => x.n).sort((a, b) => b.n.length - a.n.length);
+  for (const x of vs) if (tail.includes(x.n)) { variant = x.v; tail = tail.replace(x.n, ""); break; }
+  if (!variant) {
+    const g = tail.match(/(\d+(?:\.\d+)?)合/);
+    if (g) { const one = it.variants.find(v => v.go === 1); if (one) { variant = one; qty = Math.round(+g[1]); tail = tail.replace(g[0], ""); } }
+  }
+  if (qty == null) { const q = tail.match(/(\d+)/); if (q) qty = +q[1]; }
+  return {vi: it.variants.indexOf(variant || it.variants[0]), qty: Math.max(1, Math.min(99, qty || 1))};
+}
+function bigrams(s){ const r = []; for (let i = 0; i < s.length - 1; i++) r.push(s.slice(i, i + 2)); return r.length ? r : [s]; }
+function dice(a, b){ const A = bigrams(a), B = bigrams(b).slice(); let hit = 0; for (const x of A) { const j = B.indexOf(x); if (j >= 0) { hit++; B.splice(j, 1); } } return 2 * hit / (A.length + bigrams(b).length); }
+function suggest(s){
+  const best = new Map();
+  for (const {n, it} of IDX) {
+    let sc = 0;
+    for (let L = Math.max(1, n.length - 1); L <= n.length + 1; L++)
+      for (let i = 0; i + L <= s.length; i++) sc = Math.max(sc, dice(s.slice(i, i + L), n));
+    if (sc > (best.get(it) || 0)) best.set(it, sc);
+  }
+  return [...best.entries()].filter(e => e[1] >= 0.34).sort((a, b) => b[1] - a[1]).slice(0, 4).map(e => e[0]);
+}
+function parseUtter(raw, defTable){
+  let s = norm(raw);
+  const r = {raw, table:null, lines:[], guests:null, cmd:null, sugg:[]};
+  if (nameMode()) parseName(r, s, raw, x => { s = x; });
+  else { const named = D.tables.map(t => ({t, n:norm(t)})).filter(x => !/^\d+$/.test(x.n) && x.n.length >= 2).sort((a, b) => b.n.length - a.n.length);
+  for (const {t, n} of named) if (s.includes(n)) { r.table = t; s = s.replace(n, ""); break; }
+  if (!r.table) {
+    const m = s.match(/(\d+)(?:番テーブル|番卓|番席|番|卓|テーブル)/) || s.match(/(?:テーブル|卓)(\d+)/);
+    if (m) { const t = D.tables.find(t => norm(t) === m[1]); if (t) { r.table = t; s = s.replace(m[0], ""); } }
+  } }
+  if (/会計|カイケイ|オアイソ|チェック/.test(s)) r.cmd = "checkout";
+  else if (/取リ?消|トリケシ|キャンセル|ヤッパリナシ/.test(s)) r.cmd = "undo";
+  const g = s.match(/(\d+)(?:名|人|メイ|ニン)(?!前|分|マエ|ブン)/);
+  if (g) { r.guests = +g[1]; s = s.replace(g[0], ""); }
+  const hits = [];
+  for (let i = 0; i < s.length;) {
+    const f = IDX.find(x => s.startsWith(x.n, i));
+    if (f) { hits.push({it:f.it, start:i, end:i + f.n.length}); i += f.n.length; } else i++;
+  }
+  hits.forEach((h, k) => {
+    const tail = s.slice(h.end, k + 1 < hits.length ? hits[k + 1].start : s.length);
+    const {vi, qty} = parseTail(tail, h.it);
+    const same = r.lines.find(l => l.it === h.it && l.vi === vi);
+    if (same) same.qty += qty; else r.lines.push({it:h.it, vi, qty});
+  });
+  if (!r.table) r.table = defTable || null;
+  if (!r.lines.length && !r.cmd && r.guests == null && s.length) r.sugg = suggest(s);
+  return r;
+}
+
+function parseName(r, s, raw, setS){
+  // 開いている伝票の名前、登録済みのお客さん（名前・よみがな）の順に探す
+  const SUF = "(?:サン|サマ|様|チャン|クン)?";
+  const cands = Object.keys(D.open).map(t => ({t, n:normName(t)}));
+  for (const c of D.customers) for (const x of [c.name, c.kana]) if (x) { const o = openByCustomer(c.id); cands.push({t:o ? o.table : c.name, n:normName(x)}); }
+  cands.sort((a, b) => b.n.length - a.n.length);
+  for (const {t, n} of cands) {
+    if (!n) continue;
+    const m = s.match(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + SUF));
+    if (!m || (n.length < 2 && m[0] === n)) continue;
+    r.table = t; setS(s.replace(m[0], "")); return;
+  }
+  // 「佐藤さん、生2つ」のように初めての名前で始まるとき
+  const m = s.match(/^(.{1,10}?)(?:サン|サマ|様|チャン|クン)/);
+  if (m && !/^\d+$/.test(m[1])) {
+    const rm = String(raw || "").trim().match(/^(\S{1,10}?)\s*(?:さん|さま|様|ちゃん|くん)/);
+    r.table = rm ? rm[1] : m[1]; setS(s.slice(m[0].length));
+  }
+}
+
+/* ---------- ticket ops ---------- */
+function ticketTotal(t){ return t.lines.reduce((a, l) => a + l.price * l.qty, 0); }
+function openTicket(table, guests){
+  if (!D.open[table]) {
+    const cu = nameMode() ? custByName(table) : null;
+    D.open[table] = {id:tid(table), table, openedAt:Date.now(), lastAt:Date.now(), guests:0, customerId:cu ? cu.id : null, lines:[]};
+  }
+  const t = D.open[table];
+  if (guests) setGuests(t, guests);
+  save(); return t;
+}
+function otoshiItem(){ return D.menu.find(m => m.name === D.settings.otoshiName); }
+function hasOtoshi(t){ const o = otoshiItem(); return !o || t.lines.some(l => l.itemId === o.id); }
+function setGuests(t, n){
+  const before = t.guests; t.guests = Math.max(0, n);
+  const o = otoshiItem();
+  if (D.settings.autoOtoshi && o && t.guests > 0 && before === 0 && !hasOtoshi(t)) addLine(t, o, 0, t.guests, true);
+}
+function addLine(t, it, vi, qty, silent){
+  const v = it.variants[vi] || it.variants[0];
+  let l = t.lines.find(x => x.itemId === it.id && x.variant === v.label);
+  if (l) l.qty += qty;
+  else { l = {id:uid(), itemId:it.id, name:it.name, cat:it.cat, variant:v.label, price:v.price, go:v.go || 0, qty, at:Date.now()}; const o = originOf(it); if (o) { l.pref = o.pref; if (o.brewery) l.brewery = o.brewery; } t.lines.push(l); }
+  if (!silent) t.lastAt = Date.now();
+  lastAdded = l.id; return l;
+}
+function renameTicket(t, name){
+  name = String(name || "").trim();
+  if (!name || name === t.table) return true;
+  if (D.open[name]) { toast(callName(name) + "の伝票はもう開いています"); return false; }
+  const old = t.table;
+  delete D.open[old]; t.table = name; t.id = tid(name); D.open[name] = t;
+  if (nameMode() && !t.custOk) { const cu = custByName(name); t.customerId = cu ? cu.id : null; }
+  undoStack.forEach(u => { if (u.table === old) u.table = name; });
+  if (curTable === old) curTable = name;
+  save(); return true;
+}
+let lastAdded = null, undoStack = [];
+
+/* ---------- views ---------- */
+let view = "tables", curTable = null, curCat = null, salesDate = bizDate(Date.now()), custQuery = "";
+function go(v, table){ view = v; if (table !== undefined) curTable = table; render(); window.scrollTo(0, 0); }
+
+function renderToday(){
+  const today = bizDate(Date.now());
+  const closed = D.sales.filter(s => s.biz === today).reduce((a, s) => a + s.total, 0);
+  const open = Object.values(D.open).reduce((a, t) => a + ticketTotal(t), 0);
+  $("#todaySum").innerHTML = `本日の売上<b>${yen(closed)}</b>${open ? `${nameMode() ? "お会計前" : "営業中の卓"} ${yen(open)}` : ""}`;
+}
+function banners(){
+  let h = "";
+  if (!storageOK) h += `<div class="banner">この画面ではデータを端末に保存できません。閉じると消えるので、本番はホーム画面に追加したアプリで使ってください。</div>`;
+  if (DEMO) h += `<div class="banner"><span>見本です。お客さんも売上も架空のもので、何を押しても本番のデータは変わりません。</span><button class="btn sm" data-act="demoReset">最初に戻す</button></div>`;
+  else if (D.sampleMenu && view === "tables") h += `<div class="banner"><span>いま入っているメニューはサンプルです。お店のメニューに置き換えてから使ってください。</span><button class="btn sm" data-act="goMenu">メニューを編集</button></div>`;
+  return h;
+}
+function tableChips(t){
+  const c = [];
+  const idle = Math.floor((Date.now() - t.lastAt) / 60000);
+  if (!t.guests) c.push(`<span class="chip warn">人数未入力</span>`);
+  if (!hasOtoshi(t)) c.push(`<span class="chip warn">${esc(D.settings.otoshiName)}なし</span>`);
+  if (idle >= D.settings.idleMin) c.push(`<span class="chip warn">${idle}分注文なし</span>`);
+  if (t.customerId) { const cu = D.customers.find(x => x.id === t.customerId); if (cu && !(nameMode() && normName(cu.name) === normName(t.table))) c.push(`<span class="chip sugi">${esc(cu.name)}さん</span>`); }
+  return c.join("");
+}
+function busyCard(t){
+  return `<button class="tcard busy" data-act="showTicket" data-t="${esc(t.table)}"><span class="tn">${esc(nameMode() ? callName(t.table) : t.table)}</span>
+      <span class="amt num">${yen(ticketTotal(t))}</span><span class="small muted num">${t.guests || "–"}名・${hm(t.openedAt)}〜</span><span class="chips">${tableChips(t)}</span></button>`;
+}
+function viewNames(){
+  const list = Object.values(D.open).sort((a, b) => a.openedAt - b.openedAt);
+  const cards = `<button class="tcard empty" data-act="newGuest"><span class="tn">＋</span><span class="small">新しいお客様・タップで名前を入れる</span></button>` + list.map(busyCard).join("");
+  return `${banners()}<div class="row" style="margin-bottom:12px"><h2 class="grow">お客様</h2><span class="small muted">マイクで「田中さん、獺祭一合2つ」</span></div><div class="tables">${cards}</div>`;
+}
+function viewTables(){
+  if (nameMode()) return viewNames();
+  const cards = D.tables.map(name => {
+    const t = D.open[name];
+    if (!t) return `<button class="tcard empty" data-act="openTable" data-t="${esc(name)}"><span class="tn">${esc(name)}</span><span class="small">空席・タップで案内</span></button>`;
+    return busyCard(t);
+  }).join("");
+  return `${banners()}<div class="row" style="margin-bottom:12px"><h2 class="grow">卓</h2><span class="small muted">マイクで「3番、獺祭一合2つ」</span></div><div class="tables">${cards}</div>`;
+}
+function custHint(cu){
+  const st = custStats(cu.id);
+  if (!st.visits) return `${esc(cu.name)}さん・初来店`;
+  const fav = st.top.slice(0, 2).map(x => esc(x[0])).join("、");
+  return `<b>${esc(cu.name)}さん</b>　来店${st.visits}回・前回 ${dateLabel(st.last)} ${yen(st.lastTotal)}・平均 ${yen(st.avg)}${fav ? `<br><span class="muted">よく頼む：${fav}</span>` : ""}${st.unpaid ? `<br><span style="color:var(--warn)">ツケ残り ${yen(st.unpaid)}</span>` : ""}`;
+}
+function viewTicket(){
+  const t = D.open[curTable];
+  if (!t) { view = "tables"; return viewTables(); }
+  const cu = t.customerId && D.customers.find(x => x.id === t.customerId);
+  const onSale = D.menu.filter(m => !m.soldOut);
+  const cats = [...new Set(onSale.map(m => m.cat))];
+  if (!curCat || !cats.includes(curCat)) curCat = cats[0];
+  const lines = t.lines.length ? t.lines.map(l => `<div class="line${l.id === lastAdded ? " new" : ""}">
+      <div class="nm">${esc(l.name)}${l.variant ? `<small>${esc(l.variant)}</small>` : ""}<div class="small muted num">${yen(l.price)}・${hm(l.at)}</div></div>
+      <div class="stepper"><button data-act="lineQty" data-id="${l.id}" data-d="-1" aria-label="減らす">−</button><span class="num">${l.qty}</span><button data-act="lineQty" data-id="${l.id}" data-d="1" aria-label="増やす">＋</button></div>
+      <div class="sub num">${yen(l.price * l.qty)}</div></div>`).join("")
+    : `<div class="empty-note">まだ注文がありません。マイクを押して話すか、下のメニューをタップしてください。</div>`;
+  lastAdded = null;
+  const quick = onSale.filter(m => m.cat === curCat).map(m => `<button data-act="quickAdd" data-id="${m.id}">${esc(m.name)}<small class="num">${m.variants.map(v => (v.label ? esc(v.label) + " " : "") + yen(v.price)).join("／")}</small></button>`).join("");
+  return `<div class="tk-head"><button class="btn ghost sm" data-act="goTables">← ${nameMode() ? "お客様一覧" : "卓一覧"}</button></div>
+    <div class="tk-head"><span class="tn">${esc(nameMode() ? callName(t.table) : t.table)}</span>${nameMode() ? `<button class="btn ghost sm" data-act="renameTicket">名前を変更</button>` : ""}<span class="muted small num">${hm(t.openedAt)}から</span>
+      <span class="grow"></span><span class="small muted">人数</span>
+      <div class="stepper"><button data-act="guests" data-d="-1" aria-label="人数を減らす">−</button><span class="num">${t.guests || "–"}名</span><button data-act="guests" data-d="1" aria-label="人数を増やす">＋</button></div></div>
+    <div class="chips" style="margin-bottom:10px">${tableChips(t)}</div>
+    <div class="custbox"><div class="grow">${cu ? custHint(cu) : nameMode() && !t.custOk && custsByName(t.table).length > 1 ? `<span style="color:var(--warn)">同じ名前のお客さんが${custsByName(t.table).length}人います。どの方か選んでください。</span>` : `<span class="muted">お客さんを登録すると、次回から前回の支払いや好みが見られます。</span>`}</div>
+      <button class="btn sm" data-act="pickCust">${cu ? "変更" : "お客さんを選ぶ"}</button></div>
+    <div class="lines">${lines}</div>
+    <div class="tk-total"><span class="muted small">合計（税込）</span><span class="sum num">${yen(ticketTotal(t))}</span><span class="grow"></span>
+      <button class="btn danger sm" data-act="discard">伝票を消す</button>
+      <button class="btn pri" data-act="checkout" ${t.lines.length ? "" : "disabled"}>お会計へ</button></div>
+    <h3>タップで追加</h3>
+    <div class="cats">${cats.map(c => `<button data-act="cat" data-c="${esc(c)}" aria-pressed="${c === curCat}">${esc(c)}</button>`).join("")}</div>
+    <div class="quick">${quick}</div>`;
+}
+
+/* ---------- reports ---------- */
+function dayStats(ds){
+  const list = D.sales.filter(s => s.biz === ds).sort((a, b) => a.closedAt - b.closedAt);
+  const total = list.reduce((a, s) => a + s.total, 0);
+  const guests = list.reduce((a, s) => a + (s.guests || 0), 0);
+  const by = {}; list.forEach(s => by[s.method] = (by[s.method] || 0) + s.total);
+  const items = {}, sake = {};
+  list.forEach(s => s.lines.forEach(l => {
+    const k = l.name + (l.variant ? "（" + l.variant + "）" : "");
+    items[k] = items[k] || {qty:0, amt:0}; items[k].qty += l.qty; items[k].amt += l.qty * l.price;
+    if (l.cat === "日本酒") { sake[l.name] = sake[l.name] || {cups:0, go:0, amt:0, vars:{}}; const z = sake[l.name];
+      z.cups += l.qty; z.go += (l.go || 0) * l.qty; z.amt += l.qty * l.price; if (l.variant) z.vars[l.variant] = (z.vars[l.variant] || 0) + l.qty; }
+  }));
+  return {list, total, guests, groups:list.length, by, items, sake};
+}
+function viewSales(){
+  const st = dayStats(salesDate);
+  const days = []; for (let i = 13; i >= 0; i--) days.push(shiftDate(salesDate, -i));
+  const tots = days.map(d => D.sales.filter(s => s.biz === d).reduce((a, s) => a + s.total, 0));
+  const mx = Math.max(1, ...tots);
+  const bars = days.map((d, i) => `<button class="b${d === salesDate ? " sel" : ""}" data-act="salesDate" data-d="${d}" style="border:0;background:transparent;padding:0" title="${dateLabel(d)} ${yen(tots[i])}"><i style="height:${tots[i] / mx * 80}%"></i><small class="num">${+d.slice(8)}</small></button>`).join("");
+  const sakeRows = Object.entries(st.sake).sort((a, b) => b[1].cups - a[1].cups).map(([n, z]) =>
+    `<tr><td>${esc(n)}</td><td class="r num">${z.cups}</td><td class="small muted">${Object.entries(z.vars).map(([k, v]) => esc(k) + "×" + v).join("、")}</td><td class="r num">${z.go ? z.go.toFixed(1) + "合" : "–"}</td><td class="r num">${z.go ? "約" + (z.go / 10).toFixed(2) + "本" : "–"}</td><td class="r num">${yen(z.amt)}</td></tr>`).join("");
+  const itemRows = Object.entries(st.items).sort((a, b) => b[1].amt - a[1].amt).map(([n, z]) => `<tr><td>${esc(n)}</td><td class="r num">${z.qty}</td><td class="r num">${yen(z.amt)}</td></tr>`).join("");
+  const rec = st.list.map(s => { const cu = s.customerId && D.customers.find(c => c.id === s.customerId);
+    return `<tr class="click" data-act="showSale" data-id="${s.id}"><td class="num">${hm(s.closedAt)}</td><td>${esc(s.table)}</td><td>${cu ? esc(cu.name) : "–"}</td><td class="r num">${s.guests || "–"}</td><td>${esc(s.method)}${s.method === "ツケ" && !s.paidAt ? '<span class="chip warn">未収</span>' : ""}</td><td class="r num">${yen(s.total)}</td></tr>`; }).join("");
+  const methods = ["現金","カード","QR決済","ツケ"].map(m => `<div class="kpi"><span>${m}</span><b class="num">${yen(st.by[m] || 0)}</b></div>`).join("");
+  return `<div class="row" style="margin-bottom:12px"><h2 class="grow">売上</h2>
+      <button class="btn sm" data-act="salesShift" data-d="-1" aria-label="前の日">‹</button><span class="num" style="font-weight:700">${dateLabel(salesDate)}</span><button class="btn sm" data-act="salesShift" data-d="1" aria-label="次の日">›</button></div>
+    <div class="kpis"><div class="kpi main"><span>売上（税込）</span><b class="num">${yen(st.total)}</b></div>
+      <div class="kpi"><span>組数</span><b class="num">${st.groups}組</b></div><div class="kpi"><span>客数</span><b class="num">${st.guests}名</b></div>
+      <div class="kpi"><span>客単価</span><b class="num">${st.guests ? yen(st.total / st.guests) : "–"}</b></div></div>
+    <h3>直近14日</h3><div class="bars">${bars}</div>
+    <h3>支払い方法</h3><div class="kpis">${methods}</div>
+    <h3>日本酒（銘柄別）</h3>${sakeRows ? `<div class="tbl-wrap"><table><thead><tr><th>銘柄</th><th class="r">杯数</th><th>内訳</th><th class="r">合数</th><th class="r">一升瓶換算</th><th class="r">売上</th></tr></thead><tbody>${sakeRows}</tbody></table></div>` : `<div class="empty-note">この日の日本酒の注文はまだありません。</div>`}
+    <h3>品目別</h3>${itemRows ? `<div class="tbl-wrap"><table><thead><tr><th>品目</th><th class="r">数</th><th class="r">売上</th></tr></thead><tbody>${itemRows}</tbody></table></div>` : `<div class="empty-note">この日のお会計はまだありません。</div>`}
+    <h3>お会計の記録</h3>${rec ? `<div class="tbl-wrap"><table><thead><tr><th>時刻</th><th>${unitLabel()}</th><th>お客さん</th><th class="r">人数</th><th>支払い</th><th class="r">金額</th></tr></thead><tbody>${rec}</tbody></table></div>` : `<div class="empty-note">記録はありません。</div>`}
+    <div class="row" style="margin-top:16px"><button class="btn" data-act="csvDay">この日をCSVで保存</button><button class="btn" data-act="csvAll">全期間をCSVで保存</button></div>
+    <p class="small muted">深夜${D.settings.cutoff}時までのお会計は前日の売上に入ります（設定で変更できます）。</p>`;
+}
+function custStats(id){
+  const list = D.sales.filter(s => s.customerId === id).sort((a, b) => b.closedAt - a.closedAt);
+  const total = list.reduce((a, s) => a + s.total, 0);
+  const cnt = {}; list.forEach(s => s.lines.forEach(l => { if (l.name !== D.settings.otoshiName) cnt[l.name] = (cnt[l.name] || 0) + l.qty; }));
+  const unpaid = list.filter(s => s.method === "ツケ" && !s.paidAt).reduce((a, s) => a + s.total, 0);
+  return {list, visits:list.length, total, avg:list.length ? total / list.length : 0, last:list[0] && list[0].biz, lastTotal:list[0] && list[0].total,
+    top:Object.entries(cnt).sort((a, b) => b[1] - a[1]), unpaid};
+}
+function viewCustomers(){
+  const q = norm(custQuery);
+  const rows = D.customers.map(c => ({c, st:custStats(c.id)}))
+    .filter(x => !q || norm(x.c.name + (x.c.kana || "") + (x.c.note || "")).includes(q))
+    .sort((a, b) => (b.st.list[0] ? b.st.list[0].closedAt : b.c.createdAt) - (a.st.list[0] ? a.st.list[0].closedAt : a.c.createdAt));
+  const list = rows.map(({c, st}) => `<button data-act="showCust" data-id="${c.id}"><div class="grow"><b>${esc(c.name)}</b>${st.unpaid ? ` <span class="chip warn">ツケ ${yen(st.unpaid)}</span>` : ""}
+      <div class="small muted">${sakeChip(c.id)}${st.visits ? `来店${st.visits}回・前回 ${dateLabel(st.last)}・平均 ${yen(st.avg)}` : "まだ来店記録なし"}${c.note ? "・" + esc(c.note) : ""}</div></div>
+      <div class="num" style="font-weight:700">${yen(st.total)}</div></button>`).join("");
+  return `<div class="row" style="margin-bottom:12px"><h2 class="grow">お客さん</h2><button class="btn pri sm" data-act="newCust">＋ 登録</button></div>
+    <div class="field" style="margin-top:0"><input id="custSearch" type="search" placeholder="名前やメモで探す" value="${esc(custQuery)}"></div>
+    <div style="margin-top:12px">${list ? `<div class="list">${list}</div>` : `<div class="empty-note">${D.customers.length ? "見つかりません。" : "まだ登録されたお客さんはいません。伝票の「お客さんを選ぶ」からも登録できます。"}</div>`}</div>`;
+}
+function viewMenu(){
+  const cats = [...new Set(D.menu.map(m => m.cat))];
+  const groups = cats.map(c => `<h3>${esc(c)}</h3><div class="list">${D.menu.filter(m => m.cat === c).map(m =>
+      `<button data-act="editItem" data-id="${m.id}"><div class="grow"><b>${esc(m.name)}</b><div class="small muted">${(() => { const o = originOf(m); return o ? `<span class="chip sugi">${esc(prefFull(o.pref))}</span> ` : (/酒/.test(m.cat) && !/飲み比べ|利き酒/.test(m.name) && m.pref !== 0 ? `<span class="chip warn">産地未設定</span> ` : ""); })()}${(m.alias || []).length ? "呼び方：" + m.alias.map(esc).join("、") : "呼び方の登録なし"}</div></div>${m.soldOut ? `<span class="chip warn">品切れ</span>` : ""}
+      <div class="small num" style="text-align:right">${m.variants.map(v => (v.label ? esc(v.label) + " " : "") + yen(v.price)).join("<br>")}</div></button>`).join("")}</div>`).join("");
+  const s = D.settings;
+  return `<div class="row" style="margin-bottom:4px"><h2 class="grow">メニュー</h2><button class="btn pri sm" data-act="editItem" data-id="">＋ 品目を追加</button></div>
+    <p class="small muted" style="margin:0">「呼び方」に読みがなや略称を入れておくと、音声で聞き取りやすくなります。</p>
+    ${groups || `<div class="empty-note">メニューがありません。</div>`}
+    ${D.past.length ? `<h3>前に出していた品目</h3><p class="small muted" style="margin:0 0 6px">お客さんのお酒カードには、写真と産地が残っています。また仕入れたら「また出す」で戻せます。</p><div class="list">${D.past.map(m => `<button data-act="pastItem" data-id="${m.id}"><div class="grow"><b>${esc(m.name)}</b><div class="small muted">${esc(m.cat)}${m.label ? "・写真あり" : ""}</div></div><span class="small" style="color:var(--ai);font-weight:700">また出す ›</span></button>`).join("")}</div>` : ""}
+    <h2 style="margin-top:28px">設定</h2>
+    <div class="field"><label for="setMode">伝票の付け方</label><select id="setMode"><option value="name" ${nameMode() ? "selected" : ""}>お客様の名前で付ける</option><option value="table" ${nameMode() ? "" : "selected"}>卓番で付ける</option></select></div>
+    <div class="field" ${nameMode() ? "hidden" : ""}><label for="setTables">卓・席の名前（カンマ区切り）</label><input id="setTables" value="${esc(D.tables.join(","))}"></div>
+    <div class="field"><label for="setOtoshi">お通しとして扱う品目</label><select id="setOtoshi"><option value="">なし</option>${D.menu.map(m => `<option ${m.name === s.otoshiName ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></div>
+    <div class="field"><label><input type="checkbox" id="setAutoOtoshi" ${s.autoOtoshi ? "checked" : ""}> 人数を入れたらお通しを人数分自動で追加</label></div>
+    <div class="field"><label for="setIdle">注文がない伝票をお知らせする時間（分）</label><input id="setIdle" type="number" min="5" value="${s.idleMin}"></div>
+    <div class="field"><label for="setCutoff">営業日の区切り（この時刻までは前日扱い）</label><input id="setCutoff" type="number" min="0" max="12" value="${s.cutoff}"></div>
+    <div class="field"><label><input type="checkbox" id="setAuto" ${s.autoConfirm ? "checked" : ""}> 音声の注文を確認なしで自動追加（取り消し可能）</label></div>
+    <div class="field"><label for="setSec">自動追加までの秒数</label><input id="setSec" type="number" min="1" max="15" value="${s.confirmSec}"></div>
+    <div class="field"><label for="setScanU">ラベル読み取りのURL（店主さんが一度だけ設定）</label><input id="setScanU" type="url" value="${esc(s.scanUrl || "")}" placeholder="https://….workers.dev"></div>
+    <div class="field"><label for="setScanC">ラベル読み取り用の合言葉</label><input id="setScanC" value="${esc(s.scanCode || newShopCode())}" autocomplete="off" autocapitalize="characters"><span class="small muted">共有中の端末には自動で入ります。お店の外の人には教えないでください。</span></div>
+    <div class="field"><label><input type="checkbox" id="setSpeak" ${s.speak ? "checked" : ""}> 追加した内容を声で読み上げる</label></div>
+    <div class="row" style="margin-top:14px"><button class="btn pri" data-act="saveSettings">設定を保存</button></div>
+    ${syncSection()}
+    <h3>データ</h3>
+    <p class="small muted" style="margin:0 0 8px">${shop ? "データは共有中の端末とクラウドに保存されています。念のための控えに、ときどきバックアップを保存してください。" : "データはこの端末の中だけに保存されています。機種変更や念のための控えに、ときどきバックアップを保存してください。"}</p>
+    <div class="row"><button class="btn" data-act="backup">バックアップを保存</button><label class="btn" for="restoreFile" style="display:inline-flex;align-items:center">バックアップから戻す</label><input type="file" id="restoreFile" accept="application/json,.json" hidden>
+      <button class="btn danger" data-act="wipe">すべて消す</button></div>`;
+}
+function render(){
+  renderToday();
+  const map = {tables:viewTables, ticket:viewTicket, sales:viewSales, customers:viewCustomers, menu:viewMenu};
+  $("#view").innerHTML = map[view]();
+  $("#tabTablesLabel").textContent = nameMode() ? "伝票" : "卓";
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", (b.dataset.tab === view || (view === "ticket" && b.dataset.tab === "tables")) ? "page" : "false"));
+}
+
+/* ---------- sheet & toast ---------- */
+let sheetClose = null;
+function openSheet(html, mount, onClose){
+  closeSheet();
+  const root = $("#sheetRoot");
+  root.innerHTML = `<div class="scrim" data-scrim><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  sheetClose = onClose || null;
+  if (mount) mount($(".sheet", root));
+}
+function closeSheet(){ const f = sheetClose; sheetClose = null; $("#sheetRoot").innerHTML = ""; if (f) f(); }
+let toastTimer;
+function toast(msg, undoFn, action){
+  clearTimeout(toastTimer);
+  const act = undoFn ? {label:"取り消す", fn:undoFn} : action;
+  $("#toastRoot").innerHTML = `<div class="toast" role="status"><span>${esc(msg)}</span>${act ? `<button id="toastUndo">${esc(act.label)}</button>` : ""}</div>`;
+  if (act) $("#toastUndo").onclick = () => { act.fn(); $("#toastRoot").innerHTML = ""; };
+  toastTimer = setTimeout(() => $("#toastRoot").innerHTML = "", act ? 6000 : 2600);
+}
+function confirmSheet(title, body, okLabel, ok){
+  openSheet(`<h2>${esc(title)}</h2><p>${body}</p><div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok style="background:var(--danger);border-color:var(--danger)">${esc(okLabel)}</button></div>`,
+    el => { $("[data-x]", el).onclick = closeSheet; $("[data-ok]", el).onclick = () => { closeSheet(); ok(); }; });
+}
+function say(text){
+  if (!D.settings.speak || !window.speechSynthesis) return Promise.resolve();
+  return new Promise(res => {
+    try { const u = new SpeechSynthesisUtterance(text); u.lang = "ja-JP"; u.rate = 1.15; u.onend = res; u.onerror = res; speechSynthesis.cancel(); speechSynthesis.speak(u); setTimeout(res, 6000); }
+    catch(e){ res(); }
+  });
+}
+
+/* ---------- guests / open table ---------- */
+function guestsSheet(table, then){
+  const btns = [1,2,3,4,5,6,7,8].map(n => `<button data-n="${n}">${n}</button>`).join("");
+  openSheet(`<h2>${esc(nameMode() ? callName(table) : table)}　何名さまですか？</h2><div class="pad">${btns}</div><div class="acts"><button class="btn" data-x>やめる</button><button class="btn" data-later>人数はあとで</button></div>`, el => {
+    el.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { closeSheet(); openTicket(table, +b.dataset.n); then && then(); });
+    $("[data-x]", el).onclick = closeSheet;
+    $("[data-later]", el).onclick = () => { closeSheet(); openTicket(table, 0); then && then(); };
+  });
+}
+
+function newGuestSheet(){
+  let custId = null;
+  const btns = [1,2,3,4,5,6,7,8].map(n => `<button data-n="${n}">${n}</button>`).join("");
+  const draw = q => {
+    const nq = normName(q);
+    return D.customers.filter(c => !openByCustomer(c.id) && (!nq || normName(c.name + (c.kana || "")).includes(nq) || normName(c.kana || "").includes(nq))).slice(0, 6)
+      .map(c => `<button class="btn sm" data-c="${c.id}">${esc(c.name)}さん${esc(custMark(c))}</button>`).join("");
+  };
+  openSheet(`<h2>新しいお客様</h2>
+    <div class="field" style="margin-top:0"><label for="ngName">お名前</label><input id="ngName" placeholder="例：田中" autocomplete="off"></div>
+    <div class="row" id="ngList" style="margin-top:8px">${draw("")}</div>
+    <h3>何名さまですか？</h3><div class="pad">${btns}</div>
+    <div class="acts"><button class="btn" data-x>やめる</button><button class="btn" data-later>人数はあとで</button></div>`, el => {
+    const q = $("#ngName", el), L = $("#ngList", el);
+    const bind = () => L.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const c = D.customers.find(x => x.id === b.dataset.c); q.value = c.name; custId = c.id; L.innerHTML = ""; });
+    q.oninput = () => { custId = null; L.innerHTML = draw(q.value); bind(); };
+    bind();
+    const done = n => {
+      let name = stripHonor(q.value);
+      /* 同じ名前の別の方の伝票が開いているときは、「田中2」のように分ける */
+      if (custId && D.open[name] && D.open[name].customerId !== custId) { let i = 2; while (D.open[name + i]) i++; name += i; }
+      if (!name) { q.focus(); toast("お名前を入れてください"); return; }
+      if (D.open[name]) { closeSheet(); go("ticket", name); toast(callName(name) + "の伝票はもう開いています"); return; }
+      closeSheet(); const t = openTicket(name, n); if (custId) { t.customerId = custId; t.custOk = true; save(); } go("ticket", name);
+    };
+    el.querySelectorAll("[data-n]").forEach(b => b.onclick = () => done(+b.dataset.n));
+    $("[data-later]", el).onclick = () => done(0);
+    $("[data-x]", el).onclick = closeSheet;
+    setTimeout(() => q.focus(), 50);
+  });
+}
+function renameSheet(t){
+  openSheet(`<h2>名前を変更</h2><div class="field" style="margin-top:0"><label for="rnName">お名前</label><input id="rnName" value="${esc(t.table)}" autocomplete="off"></div>
+    <div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok>変更</button></div>`, el => {
+    $("[data-x]", el).onclick = closeSheet;
+    const ok = () => { const n = stripHonor($("#rnName", el).value); if (!n) { toast("お名前を入れてください"); return; } if (renameTicket(t, n)) { closeSheet(); render(); } };
+    $("[data-ok]", el).onclick = ok;
+    $("#rnName", el).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); ok(); } };
+  });
+}
+
+/* ---------- variant picker ---------- */
+function variantSheet(it, done){
+  openSheet(`<h2>${esc(it.name)}</h2><div class="pad" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${it.variants.map((v, i) => `<button data-i="${i}" style="font-size:16px">${esc(v.label || "通常")}<br><small class="num">${yen(v.price)}</small></button>`).join("")}</div><div class="acts"><button class="btn" data-x>やめる</button></div>`, el => {
+    el.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { closeSheet(); done(+b.dataset.i); });
+    $("[data-x]", el).onclick = closeSheet;
+  });
+}
+
+/* ---------- voice preview ---------- */
+let pending = null, cdTimer = null;
+function stopCountdown(el){ clearTimeout(cdTimer); cdTimer = null; const i = el && $(".countdown i", el); if (i) { i.style.transition = "none"; i.parentNode.hidden = true; } }
+function previewSheet(p){
+  pending = p;
+  const auto = D.settings.autoConfirm && p.lines.length && p.table && !p.lines.some(l => l.it.soldOut);
+  const tables = D.tables.map(t => `<option ${t === p.table ? "selected" : ""}>${esc(t)}</option>`).join("");
+  const names = [...new Set([...Object.keys(D.open), ...D.customers.map(c => c.name)])].map(n => `<option value="${esc(n)}">`).join("");
+  const isNew = nameMode() && p.table && !D.open[p.table];
+  const who = nameMode()
+    ? `<label class="small muted" for="pvName">お名前</label><input id="pvName" class="grow" list="pvNames" value="${esc(p.table || "")}" placeholder="お名前を入れてください" autocomplete="off" style="border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px;min-height:42px"><datalist id="pvNames">${names}</datalist>${isNew ? `<span class="chip warn">新しい伝票</span>` : ""}`
+    : `<label class="small muted" for="pvTable">卓</label><select id="pvTable" class="grow" style="border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px;min-height:42px"><option value="">卓を選んでください</option>${tables}</select>`;
+  const rows = p.lines.map((l, k) => `<div class="pv"><b class="grow">${esc(l.it.name)}${l.it.soldOut ? ` <span class="chip warn">品切れ</span>` : ""}</b>
+      ${l.it.variants.length > 1 ? `<select data-k="${k}" data-f="vi">${l.it.variants.map((v, i) => `<option value="${i}" ${i === l.vi ? "selected" : ""}>${esc(v.label)} ${yen(v.price)}</option>`).join("")}</select>` : `<span class="small muted num">${yen(l.it.variants[0].price)}</span>`}
+      <div class="stepper"><button data-k="${k}" data-q="-1">−</button><span class="num">${l.qty}</span><button data-k="${k}" data-q="1">＋</button></div></div>`).join("");
+  const sugg = p.sugg.length ? `<p class="small muted">メニューが聞き取れませんでした。もしかして：</p><div class="row">${p.sugg.map(it => `<button class="btn sm" data-sg="${it.id}">${esc(it.name)}</button>`).join("")}</div>` : "";
+  const nothing = !p.lines.length && !p.sugg.length && p.cmd == null && p.guests == null;
+  openSheet(`<h2>注文の確認</h2>
+    ${p.raw ? `<div class="raw">聞き取り：「${esc(p.raw)}」</div>` : ""}
+    <div class="row">${who}
+      ${p.guests != null ? `<span class="chip sugi">${p.guests}名</span>` : ""}</div>
+    ${rows}${sugg}${nothing ? `<p class="muted">メニュー名が見つかりませんでした。もう一度話すか、文字で入力してください。</p>` : ""}
+    <div class="field"><label for="pvText">文字で入力・言い直し</label><div class="row"><input id="pvText" class="grow" placeholder="${nameMode() ? "例：田中さん 獺祭 一合 2つ 唐揚げ" : "例：3番 獺祭 一合 2つ 唐揚げ"}" style="border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px"><button class="btn sm" data-reparse>読み取る</button></div></div>
+    <div class="countdown" ${auto ? "" : "hidden"}><i></i></div>
+    <div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok>${p.lines.length ? "追加する" : (p.cmd === "checkout" ? "お会計へ" : "決定")}</button></div>`, el => {
+    const tsel = $("#pvTable", el), nin = $("#pvName", el);
+    if (tsel) tsel.onchange = () => { p.table = tsel.value || null; stopCountdown(el); };
+    if (nin) { nin.oninput = () => { p.table = stripHonor(nin.value) || null; stopCountdown(el); }; nin.onfocus = () => stopCountdown(el); }
+    el.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { const l = p.lines[+b.dataset.k]; l.qty = Math.max(0, l.qty + +b.dataset.q); if (!l.qty) p.lines.splice(+b.dataset.k, 1); stopCountdown(); previewSheet(p); });
+    el.querySelectorAll("select[data-f]").forEach(s => s.onchange = () => { p.lines[+s.dataset.k].vi = +s.value; stopCountdown(el); });
+    el.querySelectorAll("[data-sg]").forEach(b => b.onclick = () => { const it = D.menu.find(m => m.id === b.dataset.sg); p.lines.push({it, vi:0, qty:1}); p.sugg = []; stopCountdown(); previewSheet(p); });
+    const reparse = () => { const v = $("#pvText", el).value.trim(); if (!v) return; stopCountdown(); const q = parseUtter(v, p.table); previewSheet(q); };
+    $("[data-reparse]", el).onclick = reparse;
+    $("#pvText", el).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); reparse(); } };
+    $("#pvText", el).onfocus = () => stopCountdown(el);
+    $("[data-x]", el).onclick = () => { stopCountdown(); pending = null; closeSheet(); };
+    $("[data-ok]", el).onclick = () => { stopCountdown(); commit(p); };
+    if (auto) {
+      const bar = $(".countdown i", el); const sec = Math.max(1, +D.settings.confirmSec || 4);
+      requestAnimationFrame(() => { bar.style.transition = `transform ${sec}s linear`; bar.style.transform = "scaleX(0)"; });
+      cdTimer = setTimeout(() => commit(p), sec * 1000);
+    }
+  }, () => { clearTimeout(cdTimer); cdTimer = null; });
+}
+function commit(p){
+  clearTimeout(cdTimer); cdTimer = null;
+  if (!p.table) { toast(nameMode() ? "お名前を入れてください" : "卓を選んでください"); return; }
+  closeSheet(); pending = null;
+  const existed = !!D.open[p.table];
+  const t = openTicket(p.table, 0);
+  if (p.guests != null) setGuests(t, p.guests);
+  if (p.cmd === "undo" && !p.lines.length) { undoLast(); return; }
+  const added = [];
+  for (const l of p.lines) { const line = addLine(t, l.it, l.vi, l.qty); added.push({id:line.id, qty:l.qty}); }
+  if (added.length) undoStack.push({table:p.table, added, created:!existed});
+  save();
+  const desc = p.lines.map(l => { const v = l.it.variants[l.vi]; return `${shortName(l.it)}${v && v.label ? " " + v.label : ""} ${l.qty}つ`; }).join("、");
+  if (p.cmd === "checkout" && !p.lines.length) { go("ticket", p.table); checkoutSheet(); return; }
+  if (view === "ticket" || view === "tables") { if (view === "ticket") curTable = p.table; render(); }
+  const who = nameMode() ? callName(p.table) : p.table;
+  if (desc) { toast(`${who}：${desc}を追加`, undoLast); say(`${callName(p.table)}、${desc}、追加しました`).then(resumeHF); }
+  else if (p.guests != null) { toast(`${who}：${p.guests}名で受付`); render(); resumeHF(); }
+  else resumeHF();
+}
+function shortName(it){ return (it.alias && it.alias[0] && it.alias[0].length < it.name.length) ? it.alias[0] : it.name; }
+function undoLast(){
+  const u = undoStack.pop(); if (!u) { toast("取り消せる注文がありません"); return; }
+  const t = D.open[u.table]; if (!t) return;
+  for (const a of u.added) { const l = t.lines.find(x => x.id === a.id); if (l) { l.qty -= a.qty; if (l.qty <= 0) t.lines.splice(t.lines.indexOf(l), 1); } }
+  if (u.created && !t.lines.length) delete D.open[u.table];
+  save(); render(); toast("直前の注文を取り消しました"); say("取り消しました").then(resumeHF);
+}
+
+/* ---------- speech recognition ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false, handsFree = false, micBlocked = false;
+function defaultTable(){ return view === "ticket" ? curTable : null; }
+function setLive(text){ const l = $("#live"); if (text == null) { l.hidden = true; return; } l.hidden = false; l.textContent = text; }
+function listenOnce(){
+  if (!SR || micBlocked) { previewSheet({raw:"", table:defaultTable(), lines:[], guests:null, cmd:null, sugg:[]}); setTimeout(() => { const i = $("#pvText"); i && i.focus(); }, 50);
+    if (!SR) toast("このブラウザは音声入力に対応していません。文字で入力できます"); return; }
+  if (listening) { try { rec.stop(); } catch(e){} return; }
+  if (cdTimer || pending) return;
+  rec = new SR(); rec.lang = "ja-JP"; rec.interimResults = true; rec.maxAlternatives = 3; rec.continuous = false;
+  let finalAlts = null;
+  rec.onstart = () => { listening = true; $("#micBtn").classList.add("on"); setLive("聞いています…"); };
+  rec.onresult = e => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) { finalAlts = [...r].map(a => a.transcript); } else interim += r[0].transcript;
+    }
+    if (interim) setLive("「" + interim + "」");
+  };
+  rec.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") { micBlocked = true; handsFree = false; syncHF();
+      toast("マイクが使えません。ブラウザの設定でマイクを許可してください。いまは文字で入力できます"); }
+    else if (e.error === "no-speech") { /* quiet */ }
+    else if (e.error !== "aborted") toast("聞き取りに失敗しました（" + e.error + "）");
+  };
+  rec.onend = () => {
+    listening = false; $("#micBtn").classList.remove("on"); setLive(null);
+    if (finalAlts && finalAlts.length) {
+      const parses = finalAlts.map(a => parseUtter(a, defaultTable()));
+      parses.sort((a, b) => (b.lines.length - a.lines.length) || ((b.table ? 1 : 0) - (a.table ? 1 : 0)));
+      handleParse(parses[0]);
+    } else resumeHF();
+  };
+  try { rec.start(); } catch(e){ listening = false; }
+}
+function handleParse(p){
+  if (p.cmd === "undo" && !p.lines.length) { undoLast(); return; }
+  if (p.cmd === "checkout" && !p.lines.length && p.table && D.open[p.table]) { go("ticket", p.table); checkoutSheet(); handsFree = false; syncHF(); return; }
+  previewSheet(p);
+}
+function resumeHF(){ if (handsFree && !listening && !pending && !$(".scrim")) setTimeout(() => { if (handsFree && !listening && !pending && !$(".scrim")) listenOnce(); }, 350); }
+function syncHF(){ $("#hfBtn").setAttribute("aria-pressed", String(handsFree)); }
+$("#micBtn").onclick = () => listenOnce();
+$("#hfBtn").onclick = () => {
+  if (!SR || micBlocked) { toast("この画面では音声入力が使えません"); return; }
+  handsFree = !handsFree; syncHF();
+  if (handsFree) { toast("ハンズフリー：話し終えるたびに聞き取ります"); if (!listening) listenOnce(); }
+  else if (listening) try { rec.abort(); } catch(e){}
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $(".scrim")) { pending = null; closeSheet(); } });
+
+/* ---------- customers ---------- */
+/* t は開いている伝票か、お会計済みの記録。伝票なら「お店の人が選んだ」印も付ける */
+function custPicker(t){
+  const set = id => { t.customerId = id; if (D.open[t.table] === t) t.custOk = true; save(); closeSheet(); render(); };
+  const draw = (q) => {
+    const nq = norm(q);
+    const list = D.customers.filter(c => !nq || norm(c.name + (c.kana || "") + (c.note || "")).includes(nq)).slice(0, 30);
+    return list.map(c => { const st = custStats(c.id); return `<button data-c="${c.id}"><div class="grow"><b>${esc(c.name)}</b><div class="small muted">${sakeChip(c.id)}${st.visits ? `来店${st.visits}回・前回 ${dateLabel(st.last)} ${yen(st.lastTotal)}` : "来店記録なし"}${c.note ? "・" + esc(c.note) : ""}</div></div></button>`; }).join("");
+  };
+  const pre = nameMode() && !t.customerId ? stripHonor(t.table) : "";
+  openSheet(`<h2>お客さんを選ぶ</h2><div class="field" style="margin-top:0"><input id="cpQ" type="search" placeholder="名前で探す・新しく登録" value="${esc(pre)}"></div>
+    <div class="list" id="cpList" style="margin-top:10px">${draw(pre)}</div>
+    <div class="acts">${t.customerId ? `<button class="btn" data-clear>外す</button>` : ""}<button class="btn" data-x>閉じる</button><button class="btn pri" data-new>この名前で新規登録</button></div>`, el => {
+    const q = $("#cpQ", el), L = $("#cpList", el);
+    const bind = () => L.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { set(b.dataset.c); });
+    q.oninput = () => { L.innerHTML = draw(q.value); bind(); };
+    bind();
+    $("[data-x]", el).onclick = closeSheet;
+    const cl = $("[data-clear]", el); if (cl) cl.onclick = () => set(null);
+    $("[data-new]", el).onclick = () => { const n = q.value.trim(); if (!n) { q.focus(); toast("名前を入れてください"); return; }
+      const c = {id:uid(), name:n, kana:"", note:"", createdAt:Date.now()}; D.customers.push(c); set(c.id); toast(n + "さんを登録しました"); };
+  });
+}
+function custEditSheet(c){
+  const isNew = !c; c = c || {id:uid(), name:"", kana:"", note:"", createdAt:Date.now()};
+  openSheet(`<h2>${isNew ? "お客さんを登録" : "お客さんを編集"}</h2>
+    <div class="field"><label for="ceN">名前・呼び名</label><input id="ceN" value="${esc(c.name)}"></div>
+    <div class="field"><label for="ceK">よみがな</label><input id="ceK" value="${esc(c.kana)}"></div>
+    <div class="field"><label for="ceM">メモ（好み・苦手・連絡先など）</label><textarea id="ceM" rows="3">${esc(c.note)}</textarea></div>
+    <div class="acts">${isNew ? "" : `<button class="btn danger" data-del>削除</button>`}<button class="btn" data-x>やめる</button><button class="btn pri" data-ok>保存</button></div>`, el => {
+    $("[data-x]", el).onclick = closeSheet;
+    $("[data-ok]", el).onclick = () => { const n = $("#ceN", el).value.trim(); if (!n) { toast("名前を入れてください"); return; }
+      c.name = n; c.kana = $("#ceK", el).value.trim(); c.note = $("#ceM", el).value.trim(); if (isNew) D.customers.push(c); save(); closeSheet(); render(); };
+    const d = $("[data-del]", el); if (d) d.onclick = () => confirmSheet("削除しますか？", esc(c.name) + "さんの登録を消します。お会計の記録は残ります。" + (c.card ? "お渡しした専用QRは見られなくなります。" : ""), "削除する", () => {
+      dropCard(c);
+      D.customers = D.customers.filter(x => x.id !== c.id); D.sales.forEach(s => { if (s.customerId === c.id) s.customerId = null; });
+      Object.values(D.open).forEach(t => { if (t.customerId === c.id) t.customerId = null; }); save(); render(); });
+  });
+}
+/* 同じ人が2件に分かれていたら1件にまとめる */
+function mergeSheet(c){
+  const near = x => normName(x.name) === normName(c.name) ? 0 : 1;
+  const list = D.customers.filter(x => x !== c).sort((a, b) => near(a) - near(b));
+  openSheet(`<h2>${esc(c.name)}さんにまとめる</h2><p class="small muted">同じ方の登録を選ぶと、来店の記録とお酒カードが${esc(c.name)}さんに移ります。</p>
+    <div class="list">${list.map(x => { const st = custStats(x.id); return `<button data-c="${x.id}"><div class="grow"><b>${esc(x.name)}</b><div class="small muted">${st.visits ? `来店${st.visits}回・前回 ${dateLabel(st.last)}` : "来店記録なし"}${x.note ? "・" + esc(x.note) : ""}</div></div></button>`; }).join("")}</div>
+    <div class="acts"><button class="btn" data-x>やめる</button></div>`, el => {
+    $("[data-x]", el).onclick = () => custDetail(c);
+    el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const x = D.customers.find(y => y.id === b.dataset.c);
+      confirmSheet("1人にまとめますか？", `${esc(x.name)}さんの記録${custStats(x.id).visits}回分を${esc(c.name)}さんに移し、${esc(x.name)}さんの登録を消します。${c.card && x.card ? `${esc(x.name)}さんとしてお渡しした専用QRは見られなくなります。` : ""}元には戻せません。`, "まとめる", () => {
+        for (const o of [...D.sales, ...Object.values(D.open)]) if (o.customerId === x.id) o.customerId = c.id;
+        c.note = [c.note, x.note].filter(Boolean).join("\n"); c.kana = c.kana || x.kana; c.createdAt = Math.min(c.createdAt || Date.now(), x.createdAt || Date.now());
+        if (c.card) dropCard(x); else if (x.card) { c.card = x.card; c.cardP = x.cardP; if (x.cardName) c.cardName = x.cardName; }
+        D.customers = D.customers.filter(y => y !== x); save(); render(); custDetail(c); toast("1人にまとめました"); }); });
+  });
+}
+function sakeChip(id){
+  const log = sakeLog(id); if (!log.cards.length) return "";
+  return `<span class="chip sugi">${log.prefCount}県・${log.cards.length}枚</span> `;
+}
+function sakeTeaser(c){
+  const log = sakeLog(c.id);
+  const fill = {}; for (const p in log.prefs) fill[p] = log.prefs[p].size;
+  return `<h3>酒めぐり</h3><button class="sake-teaser" data-sake><div class="mini">${jpMapSvg(fill)}</div><div class="grow"><b class="num" style="font-size:22px">${log.prefCount}<span class="small muted"> / 47都道府県</span></b>
+    <div class="small muted">${log.cards.length ? `お酒カード ${log.cards.length}枚・` + esc(log.cards.slice(-3).reverse().map(x => x.name).join("、")) : "お会計すると、頼んだお酒で地図が埋まっていきます"}</div><div class="small" style="color:var(--ai);font-weight:700;margin-top:4px">地図とカードを見る ›</div></div></button>`;
+}
+function custDetail(c){
+  const st = custStats(c.id);
+  const visits = st.list.map(s => `<tr class="click" data-sale="${s.id}"><td>${dateLabel(s.biz)}</td><td class="r num">${s.guests || "–"}名</td><td>${esc(s.method)}${s.method === "ツケ" ? (s.paidAt ? '<span class="chip sugi">入金済</span>' : '<span class="chip warn">未収</span>') : ""}</td><td class="r num">${yen(s.total)}</td></tr>`).join("");
+  openSheet(`<h2>${esc(c.name)}さん</h2>${c.note ? `<p class="raw">${esc(c.note)}</p>` : ""}
+    <div class="kpis"><div class="kpi"><span>来店</span><b class="num">${st.visits}回</b></div><div class="kpi"><span>合計</span><b class="num">${yen(st.total)}</b></div><div class="kpi"><span>平均</span><b class="num">${yen(st.avg)}</b></div>${st.unpaid ? `<div class="kpi"><span>ツケ残り</span><b class="num" style="color:var(--warn)">${yen(st.unpaid)}</b></div>` : ""}</div>
+    ${sakeTeaser(c)}
+    <div class="row" style="margin-top:8px"><button class="btn" data-qr>${c.card ? "専用QRを見せる" : "お客さん専用のQRを作る"}</button></div>
+    ${st.top.length ? `<h3>よく頼むもの</h3><p style="margin:0">${st.top.slice(0, 6).map(([n, q]) => esc(n) + `<span class="muted small">×${q}</span>`).join("、")}</p>` : ""}
+    <h3>来店の記録</h3>${visits ? `<div class="tbl-wrap"><table><tbody>${visits}</tbody></table></div>` : `<div class="empty-note">まだ記録はありません。</div>`}
+    <div class="acts">${st.unpaid ? `<button class="btn sugi" data-pay>ツケを入金済みにする</button>` : ""}${D.customers.length > 1 ? `<button class="btn" data-merge>同じ人をまとめる</button>` : ""}<button class="btn" data-edit>編集</button><button class="btn pri" data-x>閉じる</button></div>`, el => {
+    $("[data-x]", el).onclick = closeSheet;
+    $("[data-edit]", el).onclick = () => custEditSheet(c);
+    $("[data-qr]", el).onclick = () => qrSheet(c);
+    { const m = $("[data-merge]", el); if (m) m.onclick = () => mergeSheet(c); }
+    el.querySelectorAll("[data-sake]").forEach(b => b.onclick = () => sakeSheet(c));
+    const p = $("[data-pay]", el); if (p) p.onclick = () => { st.list.forEach(s => { if (s.method === "ツケ" && !s.paidAt) s.paidAt = Date.now(); }); save(); custDetail(c); render(); toast("入金済みにしました"); };
+    el.querySelectorAll("[data-sale]").forEach(r => r.onclick = () => saleSheet(D.sales.find(s => s.id === r.dataset.sale)));
+  });
+}
+
+/* ---------- checkout ---------- */
+function checkoutSheet(){
+  const t = D.open[curTable]; if (!t) return;
+  const sub = ticketTotal(t);
+  let disc = 0, method = "現金", guests = t.guests || 1, recv = "", memo = "";
+  /* だれの記録に残すか。who は お客さんのid / "new"（初めての方として登録）/ "none"（残さない）/ null（まだ選んでいない） */
+  const nm = stripHonor(t.table), cands = nameMode() ? custsByName(nm) : [];
+  { const cu = t.customerId && D.customers.find(c => c.id === t.customerId); if (cu && !cands.includes(cu)) cands.unshift(cu); }
+  const ask = nameMode() && nm && !(t.custOk && t.customerId);
+  let who = t.customerId || "none";
+  if (ask) who = t.custOk ? "none" : t.customerId ? t.customerId : cands.length === 1 ? cands[0].id : cands.length ? null : "new";
+  const whoBtn = (id, label, sub) => `<button data-w="${esc(id)}" aria-pressed="${who === id}">${label}${sub ? `<small>${sub}</small>` : ""}</button>`;
+  const whoField = () => !ask ? "" : `<div class="field"><label>だれの記録に残しますか${cands.length > 1 ? "（同じ名前の方がいます）" : ""}</label><div class="who">
+      ${cands.map(c => { const st = custStats(c.id); return whoBtn(c.id, `${cands.length > 1 ? "" : "前にも来た"}${esc(c.name)}さん`, [st.visits ? `来店${st.visits}回・前回 ${dateLabel(st.last)}` : "来店記録なし", c.note ? esc(c.note) : "", st.top[0] ? "よく頼む：" + esc(st.top[0][0]) : ""].filter(Boolean).join("・")); }).join("")}
+      ${whoBtn("new", cands.length ? `別の${esc(nm)}さん（初めて）` : `初めての${esc(nm)}さんとして登録`)}${whoBtn("none", "記録に残さない")}</div>
+      ${who === "new" && cands.length ? `<label for="coMemo">見分けるためのメモ（なくてもかまいません）</label><input id="coMemo" value="${esc(memo)}" placeholder="例：眼鏡・駅前の会社">` : ""}</div>`;
+  const blocked = () => who === null || (method === "ツケ" && who === "none");
+  const draw = () => {
+    const total = Math.max(0, sub - disc);
+    const per = Math.ceil(total / Math.max(1, guests));
+    const per100 = Math.ceil(total / Math.max(1, guests) / 100) * 100;
+    const change = recv !== "" ? +recv - total : null;
+    return `<h2>お会計　${esc(nameMode() ? callName(t.table) : t.table)}</h2>
+      <div class="bill"><span class="muted">小計（${t.lines.reduce((a, l) => a + l.qty, 0)}点）</span><span class="num">${yen(sub)}</span>
+      ${disc ? `<span class="muted">値引き</span><span class="num">−${yen(disc)}</span>` : ""}
+      <span style="align-self:end;font-weight:700">合計（税込）</span><span class="big num">${yen(total)}</span></div>
+      <div class="field"><label for="coDisc">値引き（円）</label><input id="coDisc" type="number" inputmode="numeric" min="0" value="${disc || ""}" placeholder="0"></div>
+      <div class="field"><label>割り勘</label><div class="row"><div class="stepper"><button data-g="-1">−</button><span class="num">${guests}名</span><button data-g="1">＋</button></div>
+        <span class="num">1人 ${yen(per)}</span><span class="muted small num">（100円単位なら ${yen(per100)}、${guests}名で ${yen(per100 * guests)}）</span></div></div>
+      <div class="field"><label>支払い方法</label><div class="seg">${["現金","カード","QR決済","ツケ"].map(m => `<button data-m="${m}" aria-pressed="${m === method}">${m}</button>`).join("")}</div></div>
+      ${whoField()}
+      ${method === "ツケ" && who === "none" ? `<p class="small" style="color:var(--warn)">ツケにするときは、先にお客さんを選んでください。</p>` : ""}
+      ${method === "現金" ? `<div class="field"><label for="coRecv">お預かり（円）</label><input id="coRecv" type="number" inputmode="numeric" value="${recv}" placeholder="${total}">
+        ${change != null ? `<span class="num" style="font-weight:700;font-size:18px;color:${change < 0 ? "var(--danger)" : "var(--ok)"}">${change < 0 ? "不足 " + yen(-change) : "おつり " + yen(change)}</span>` : ""}</div>` : ""}
+      <div class="acts"><button class="btn" data-x>戻る</button><button class="btn pri" data-ok ${blocked() ? "disabled" : ""}>${who === null ? "だれの記録か選んでください" : "お会計を確定"}</button></div>`;
+  };
+  const mount = el => {
+    $("[data-x]", el).onclick = closeSheet;
+    $("#coDisc", el).onchange = e => { disc = Math.max(0, +e.target.value || 0); redraw(); };
+    el.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { guests = Math.max(1, guests + +b.dataset.g); redraw(); });
+    el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { method = b.dataset.m; redraw(); });
+    el.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { who = b.dataset.w; redraw(); });
+    const mm = $("#coMemo", el); if (mm) mm.oninput = e => { memo = e.target.value; };
+    const r = $("#coRecv", el); if (r) r.onchange = e => { recv = e.target.value; redraw(); };
+    $("[data-ok]", el).onclick = () => {
+      if (blocked()) return;
+      const now = Date.now();
+      let custId = who === "none" ? null : who;
+      if (who === "new") { const c = {id:uid(), name:nm, kana:"", note:cands.length ? memo.trim() : "", createdAt:now}; D.customers.push(c); custId = c.id; }
+      const sale = Object.assign({}, t, {id:uid(), customerId:custId, lines:t.lines.map(l => Object.assign({}, l)), subtotal:sub, discount:disc, total:Math.max(0, sub - disc), method, guests:t.guests || guests, closedAt:now, biz:bizDate(now), paidAt:method === "ツケ" ? null : now});
+      delete sale.custOk;
+      D.sales.push(sale); delete D.open[t.table]; undoStack = undoStack.filter(u => u.table !== t.table);
+      save(); closeSheet(); go("tables"); const news = sakeNews(custId, sale); const cu = news && D.customers.find(c => c.id === custId);
+      toast(`${nameMode() ? callName(t.table) : t.table}　${yen(sale.total)}　お会計しました`);
+      if (news && cu) setTimeout(() => toast(`${cu.name}さん：${news}`, null, {label:"見る", fn:() => sakeSheet(cu)}), 2600);
+    };
+  };
+  const redraw = () => { const el = $(".sheet"); if (!el) return; el.innerHTML = draw(); mount(el); };
+  openSheet(draw(), mount);
+}
+function saleSheet(s){
+  if (!s) return;
+  const cu = s.customerId && D.customers.find(c => c.id === s.customerId);
+  openSheet(`<h2>${esc(s.table)}　${dateLabel(s.biz)} ${hm(s.closedAt)}</h2>
+    <p class="small muted" style="margin-top:-6px">${cu ? esc(cu.name) + "さん・" : ""}${s.guests || "–"}名・${esc(s.method)}${s.method === "ツケ" ? (s.paidAt ? "（入金済）" : "（未収）") : ""}</p>
+    <div class="tbl-wrap"><table><tbody>${s.lines.map(l => `<tr><td>${esc(l.name)}${l.variant ? " " + esc(l.variant) : ""}</td><td class="r num">×${l.qty}</td><td class="r num">${yen(l.qty * l.price)}</td></tr>`).join("")}
+    ${s.discount ? `<tr><td>値引き</td><td></td><td class="r num">−${yen(s.discount)}</td></tr>` : ""}<tr><td><b>合計</b></td><td></td><td class="r num"><b>${yen(s.total)}</b></td></tr></tbody></table></div>
+    <div class="acts"><button class="btn danger" data-del>この記録を消す</button><button class="btn" data-reopen>伝票に戻す</button><button class="btn" data-who>お客さんを変更</button><button class="btn pri" data-x>閉じる</button></div>`, el => {
+    $("[data-x]", el).onclick = closeSheet;
+    $("[data-del]", el).onclick = () => confirmSheet("記録を消しますか？", "売上からこのお会計を取り除きます。元に戻せません。", "消す", () => { D.sales = D.sales.filter(x => x !== s); save(); render(); });
+    $("[data-who]", el).onclick = () => custPicker(s);
+    $("[data-reopen]", el).onclick = () => {
+      if (D.open[s.table]) { toast((nameMode() ? callName(s.table) + "の伝票" : s.table) + "は使用中です。先にその伝票を閉じてください"); return; }
+      D.sales = D.sales.filter(x => x !== s);
+      D.open[s.table] = {id:tid(s.table), table:s.table, openedAt:s.openedAt, lastAt:Date.now(), guests:s.guests, customerId:s.customerId, custOk:!!s.customerId, lines:s.lines};
+      save(); closeSheet(); go("ticket", s.table); toast("伝票に戻しました。直してからもう一度お会計してください");
+    };
+  });
+}
+
+/* ---------- menu editing ---------- */
+/* ラベル写真は縦長に切り抜いて小さくしてから保存する（端末とクラウドの容量を食わないように） */
+function shrinkPhoto(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const W = 300, H = 420, r = W / H; let sw = img.naturalWidth, sh = img.naturalHeight, sx = 0, sy = 0;
+      if (sw / sh > r) { const w = sh * r; sx = (sw - w) / 2; sw = w; } else { const h = sw / r; sy = (sh - h) / 2; sh = h; }
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      cv.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, W, H); URL.revokeObjectURL(url);
+      res(cv.toDataURL("image/jpeg", 0.72));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(); };
+    img.src = url;
+  });
+}
+/* ---------- ラベルの読み取り（worker/label-scan.js を通して Claude に送る） ---------- */
+const scanReady = () => !!(D.settings.scanUrl && D.settings.scanCode);
+function scanImage(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight)); const cv = document.createElement("canvas");
+      cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+      res(cv.toDataURL("image/jpeg", 0.8).split(",")[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("photo")); };
+    img.src = url;
+  });
+}
+const SCAN_ERR = {code:"読み取り用の合言葉が違います。設定を確かめてください", setup:"読み取りの設定がまだ終わっていません", credit:"読み取りの残高がなくなりました。店主さんに知らせてください", busy:"混み合っています。少し待ってもう一度撮ってください", photo:"この写真は読み込めません", net:"つながりません。電波を確かめるか、手で入れてください"};
+async function scanLabel(images){
+  if (!navigator.onLine) throw new Error("net");
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 60000);
+  try {
+    let res; try { res = await fetch(D.settings.scanUrl, {method:"POST", headers:{"content-type":"application/json", "x-staff-code":D.settings.scanCode}, body:JSON.stringify({images}), signal:ac.signal}); } catch(e){ throw new Error("net"); }
+    const v = await res.json().catch(() => ({})); if (!res.ok) throw new Error(v.error || "failed");
+    return v;
+  } finally { clearTimeout(timer); }
+}
+function autoLabel(it){
+  const g = it && guessSake([it.name, ...(it.alias || [])]);
+  return g ? `自動：${prefFull(g.pref)}（銘柄から判定）` : "自動（銘柄から判定できません）";
+}
+function itemSheet(it){
+  const isNew = !it;
+  const cats = [...new Set(["日本酒","ドリンク","料理", ...D.menu.map(m => m.cat)])];
+  const vtext = it ? it.variants.map(v => v.label ? `${v.label} ${v.price}` : String(v.price)).join("\n") : "";
+  openSheet(`<h2>${isNew ? "品目を追加" : "品目を編集"}</h2>
+    ${isNew && scanReady() ? `<div class="scan"><label class="btn pri" for="miScan">ラベルを撮って読み取る</label><input type="file" id="miScan" accept="image/*" capture="environment" hidden>
+      <label class="btn" for="miBack" id="miBackB" hidden>裏ラベルも撮る（蔵元・産地がわかります）</label><input type="file" id="miBack" accept="image/*" capture="environment" hidden>
+      <span class="small muted" id="miScanS" role="status">名前・呼び方・産地・蔵元と写真が入ります。値段は手で入れてください。</span></div>` : ""}
+    <div class="field"><label for="miN">名前</label><input id="miN" value="${esc(it ? it.name : "")}" placeholder="例：獺祭 純米大吟醸45"></div>
+    <div class="field"><label for="miC">分類</label><input id="miC" list="miCats" value="${esc(it ? it.cat : "日本酒")}"><datalist id="miCats">${cats.map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
+    <div class="field"><label for="miA">呼び方（読みがな・略称をカンマ区切りで）</label><input id="miA" value="${esc(it ? (it.alias || []).join("、") : "")}" placeholder="例：獺祭、だっさい"></div>
+    <div class="field"><label for="miP">産地（酒めぐりの地図に入ります）</label><select id="miP"><option value="">${esc(autoLabel(it))}</option><option value="0" ${it && it.pref === 0 ? "selected" : ""}>地図に入れない</option>${PREFS.map((p, i) => i ? `<option value="${i}" ${it && +it.pref === i ? "selected" : ""}>${prefFull(i)}</option>` : "").join("")}</select></div>
+    <div class="field"><label for="miB">蔵元（カードに表示されます）</label><input id="miB" value="${esc(it ? it.brewery || "" : "")}" placeholder="${esc((it && (originOf(it) || {}).brewery) || "例：旭酒造")}"></div>
+    <div class="field"><label>ボトルのラベル写真（お酒カードの絵になります）</label><div class="row"><div class="lbl-prev" id="miLP"></div>
+      <label class="btn sm" for="miL" style="display:inline-flex;align-items:center">写真を撮る・選ぶ</label><input type="file" id="miL" accept="image/*" capture="environment" hidden>
+      <button class="btn sm ghost" type="button" id="miLX">写真を外す</button></div><span class="small muted">写真がないときは、ラベル風の絵を自動で作ります。</span></div>
+    <div class="field"><label for="miV">値段（1行に「量 値段」。量がなければ値段だけ）</label><textarea id="miV" rows="4" placeholder="一合 1400&#10;半合 750&#10;グラス 800">${esc(vtext)}</textarea></div>
+    <p class="small muted">一合・半合・グラスと書くと、売上画面で合数と一升瓶の何本分かを計算します。</p>
+    <div class="field"><label><input type="checkbox" id="miS" ${it && it.soldOut ? "checked" : ""}> 品切れ（伝票のメニューに出さない）</label></div>
+    <div class="acts">${isNew ? "" : `<button class="btn danger" data-del>メニューから外す</button>`}<button class="btn" data-x>やめる</button><button class="btn pri" data-ok>保存</button></div>`, el => {
+    $("[data-x]", el).onclick = closeSheet;
+    let photo = it ? it.label || "" : "", photoSet = false;
+    const showPhoto = () => { $("#miLP", el).innerHTML = photo ? `<img src="${esc(photo)}" alt="">` : `<span class="small muted">なし</span>`; $("#miLX", el).hidden = !photo; };
+    showPhoto();
+    $("#miL", el).onchange = e => { const f = e.target.files[0]; if (!f) return; shrinkPhoto(f).then(d => { photo = d; photoSet = true; showPhoto(); }, () => toast("この写真は読み込めません")); };
+    $("#miLX", el).onclick = () => { photo = ""; photoSet = true; showPhoto(); };
+    const relabel = () => { const g = guessSake([$("#miN", el).value, ...$("#miA", el).value.split(/[,、，]/)]); $("#miP", el).options[0].textContent = g ? `自動：${prefFull(g.pref)}（銘柄から判定）` : "自動（銘柄から判定できません）"; $("#miB", el).placeholder = g ? g.brewery : "例：旭酒造"; };
+    $("#miN", el).addEventListener("input", relabel); $("#miA", el).addEventListener("input", relabel);
+    if ($("#miScan", el)) {
+      const st = $("#miScanS", el), shots = [], auto = {};
+      /* 店員さんが手で直した欄は、読み直しても上書きしない */
+      const put = (sel, v) => { const i = $(sel, el); if (!i.value || i.value === auto[sel]) i.value = auto[sel] = v; };
+      const scan = async (file, k) => {
+        if (!file) return;
+        const b = [$("#miScan", el), $("#miBack", el)]; b.forEach(x => x.disabled = true); st.style.color = ""; st.textContent = "読み取っています…（10秒ほどかかることがあります）";
+        try {
+          shots[k] = await scanImage(file).catch(() => { throw new Error("photo"); });
+          if (k === 0) { shots.length = 1; photo = await shrinkPhoto(file); photoSet = true; showPhoto(); }
+          const v = await scanLabel(shots.filter(Boolean));
+          if (!v.name) { st.textContent = "ラベルを読めませんでした。近づけて撮り直すか、手で入れてください"; return; }
+          put("#miN", v.name); put("#miA", [...new Set([v.name.split(/\s/)[0], v.yomi].filter(Boolean))].join("、")); put("#miP", v.pref ? String(v.pref) : ""); put("#miB", v.brewery); relabel();
+          const un = v.unsure || [];
+          for (const [f, sel] of [["name", "#miN"], ["yomi", "#miA"], ["pref", "#miP"], ["brewery", "#miB"]]) $(sel, el).closest(".field").classList.toggle("unsure", un.includes(f));
+          $("#miBackB", el).hidden = false;
+          st.textContent = un.length ? "読み取りました。「確かめてください」の欄を見てから、値段を入れてください" : "読み取りました。内容を確かめて、値段を入れてください";
+        } catch(e){ st.style.color = "var(--warn)"; st.textContent = SCAN_ERR[e.message] || "読み取れませんでした。もう一度撮るか、手で入れてください"; }
+        finally { b.forEach(x => { x.disabled = false; x.value = ""; }); }
+      };
+      $("#miScan", el).onchange = e => scan(e.target.files[0], 0);
+      $("#miBack", el).onchange = e => scan(e.target.files[0], 1);
+    }
+    $("[data-ok]", el).onclick = () => {
+      const name = $("#miN", el).value.trim(); if (!name) { toast("名前を入れてください"); return; }
+      const variants = $("#miV", el).value.split(/\n/).map(s => s.trim()).filter(Boolean).map(s => {
+        const m = s.normalize("NFKC").match(/^(.*?)[\s:：]*([\d,]+)\s*円?$/); if (!m) return null;
+        const label = m[1].trim(); return {label, price:+m[2].replace(/,/g, ""), go:goOf(label)};
+      }).filter(Boolean);
+      if (!variants.length) { toast("値段を入れてください（例：一合 1400）"); return; }
+      const alias = $("#miA", el).value.split(/[,、，]/).map(s => s.trim()).filter(Boolean);
+      let o = it || {id:uid()}, back = false;
+      if (isNew) {
+        if (D.menu.some(m => norm(m.name) === norm(name))) { toast("同じ名前の品目がもうメニューにあります"); return; }
+        /* 前に出していた品目と同じ名前なら、その記録を使ってカードを続きにする */
+        const old = D.past.find(m => norm(m.name) === norm(name));
+        if (old) { o = old; back = true; D.past = D.past.filter(m => m !== old); delete o.gone; }
+      }
+      Object.assign(o, {name, cat:$("#miC", el).value.trim() || "その他", alias, variants});
+      const pv = $("#miP", el).value; if (pv === "") { if (!back) delete o.pref; } else o.pref = +pv;
+      const bv = $("#miB", el).value.trim(); if (bv) o.brewery = bv; else if (!back) delete o.brewery;
+      if (photoSet) { delete o.lb; if (photo) o.label = photo; else delete o.label; }
+      if ($("#miS", el).checked) o.soldOut = true; else delete o.soldOut;
+      if (isNew) D.menu.push(o);
+      D.sampleMenu = false; buildIndex(); save(); closeSheet(); render();
+      if (back) toast("前に出していた品目の続きとして登録しました");
+    };
+    const d = $("[data-del]", el); if (d) d.onclick = () => {
+      const keep = wasOrdered(it.id);
+      confirmSheet("メニューから外しますか？", esc(it.name) + (keep ? "をメニューから外します。売上の記録と、お客さんのお酒カードの写真は残ります。" : "を消します。まだ注文されていないので、写真も一緒に消えます。"), "外す", () => {
+        D.menu = D.menu.filter(m => m !== it); if (keep) { delete it.soldOut; it.gone = true; D.past.push(it); }
+        D.sampleMenu = false; buildIndex(); save(); render(); });
+    };
+  });
+}
+
+function pastSheet(it){
+  if (!it) return;
+  openSheet(`<h2>${esc(it.name)}</h2><p>もう一度メニューに出しますか？値段は前のままです。戻したあとに直せます。</p>
+    <div class="acts"><button class="btn danger" data-del>完全に消す</button><button class="btn" data-x>やめる</button><button class="btn pri" data-ok>また出す</button></div>`, el => {
+    $("[data-x]", el).onclick = closeSheet;
+    $("[data-ok]", el).onclick = () => {
+      if (D.menu.some(m => norm(m.name) === norm(it.name))) { toast("同じ名前の品目がもうメニューにあります"); return; }
+      D.past = D.past.filter(m => m !== it); delete it.gone; D.menu.push(it); buildIndex(); save(); closeSheet(); render(); toast(it.name + "をメニューに戻しました"); };
+    $("[data-del]", el).onclick = () => confirmSheet("完全に消しますか？", esc(it.name) + "の写真と産地を消します。お客さんのお酒カードからも写真が消えます。元には戻せません。", "完全に消す", () => { D.past = D.past.filter(m => m !== it); save(); render(); });
+  });
+}
+
+/* ---------- files ---------- */
+async function saveFile(filename, text, type){
+  const blob = new Blob([text], {type});
+  try {
+    if (window.claude && window.claude.use) { const dl = await window.claude.use("downloads"); if (dl) { await dl.save({filename, data:blob}); return; } }
+  } catch(e){ if (e && e.code === "declined") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function csv(sales){
+  const q = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const rows = [["営業日","お会計時刻",unitLabel(),"お客さん","人数","支払い","品目","量","単価","数量","金額","伝票合計","値引き"]];
+  for (const s of sales) { const cu = s.customerId && D.customers.find(c => c.id === s.customerId);
+    for (const l of s.lines) rows.push([s.biz, new Date(s.closedAt).toLocaleString("ja-JP"), s.table, cu ? cu.name : "", s.guests || "", s.method, l.name, l.variant, l.price, l.qty, l.price * l.qty, s.total, s.discount || 0]); }
+  return "﻿" + rows.map(r => r.map(q).join(",")).join("\r\n");
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", e => {
+  if (e.target.matches("[data-scrim]")) { pending = null; closeSheet(); return; }
+  const b = e.target.closest("[data-act],[data-tab]"); if (!b) return;
+  if (b.dataset.tab) { go(b.dataset.tab); return; }
+  const a = b.dataset.act;
+  if (a === "openTable") guestsSheet(b.dataset.t, () => go("ticket", b.dataset.t));
+  else if (a === "showTicket") go("ticket", b.dataset.t);
+  else if (a === "newGuest") newGuestSheet();
+  else if (a === "renameTicket") renameSheet(D.open[curTable]);
+  else if (a === "goTables") go("tables");
+  else if (a === "goMenu") go("menu");
+  else if (a === "guests") { const t = D.open[curTable]; setGuests(t, (t.guests || 0) + +b.dataset.d); save(); render(); }
+  else if (a === "lineQty") { const t = D.open[curTable]; const l = t.lines.find(x => x.id === b.dataset.id); l.qty += +b.dataset.d; if (l.qty <= 0) t.lines.splice(t.lines.indexOf(l), 1); save(); render(); }
+  else if (a === "cat") { curCat = b.dataset.c; render(); }
+  else if (a === "quickAdd") { const it = D.menu.find(m => m.id === b.dataset.id); const t = D.open[curTable];
+    const add = vi => { const l = addLine(t, it, vi, 1); undoStack.push({table:t.table, added:[{id:l.id, qty:1}], created:false}); save(); render(); };
+    it.variants.length > 1 ? variantSheet(it, add) : add(0); }
+  else if (a === "pickCust") custPicker(D.open[curTable]);
+  else if (a === "checkout") checkoutSheet();
+  else if (a === "discard") confirmSheet("伝票を消しますか？", esc(nameMode() ? callName(curTable) : curTable) + "の注文をすべて消します。売上には入りません。", "消す", () => { delete D.open[curTable]; save(); go("tables"); });
+  else if (a === "salesShift") { salesDate = shiftDate(salesDate, +b.dataset.d); render(); }
+  else if (a === "salesDate") { salesDate = b.dataset.d; render(); }
+  else if (a === "showSale") saleSheet(D.sales.find(s => s.id === b.dataset.id));
+  else if (a === "csvDay") saveFile(`売上_${salesDate}.csv`, csv(D.sales.filter(s => s.biz === salesDate)), "text/csv");
+  else if (a === "csvAll") saveFile(`売上_全期間.csv`, csv(D.sales), "text/csv");
+  else if (a === "newCust") custEditSheet(null);
+  else if (a === "showCust") custDetail(D.customers.find(c => c.id === b.dataset.id));
+  else if (a === "pastItem") pastSheet(D.past.find(m => m.id === b.dataset.id));
+  else if (a === "editItem") itemSheet(D.menu.find(m => m.id === b.dataset.id) || null);
+  else if (a === "saveSettings") {
+    const s = D.settings;
+    const mode = $("#setMode").value === "table" ? "table" : "name";
+    if (mode !== (s.mode || "name") && Object.keys(D.open).length) { toast("開いている伝票をすべてお会計してから、付け方を切り替えてください"); return; }
+    s.mode = mode;
+    const su = $("#setScanU").value.trim(), sc = $("#setScanC").value.trim();
+    if (su && !/^https:\/\/[^\s]+$/.test(su)) { toast("ラベル読み取りのURLは https:// から入れてください"); return; }
+    if (su && sc.length < 20) { toast("ラベル読み取り用の合言葉は20文字以上にしてください"); return; }
+    const tables = $("#setTables").value.split(/[,、，]/).map(x => x.trim()).filter(Boolean);
+    if (tables.length) D.tables = [...new Set(tables)];
+    s.otoshiName = $("#setOtoshi").value; s.autoOtoshi = $("#setAutoOtoshi").checked;
+    s.idleMin = Math.max(5, +$("#setIdle").value || 40); s.cutoff = Math.min(12, Math.max(0, +$("#setCutoff").value || 0));
+    s.autoConfirm = $("#setAuto").checked; s.confirmSec = Math.min(15, Math.max(1, +$("#setSec").value || 4)); s.speak = $("#setSpeak").checked; s.scanUrl = su; s.scanCode = sc;
+    save(); render(); toast("設定を保存しました");
+  }
+  else if (a === "backup") saveFile(`お会計バックアップ_${bizDate(Date.now())}.json`, JSON.stringify(D), "application/json");
+  else if (a === "syncStart") {
+    if (!FIREBASE_CONFIG) { toast("共有の準備がまだできていません"); return; }
+    shop = newShopCode(); try { localStorage.setItem(SHOP_KEY, shop); } catch(e){}
+    startSync("create").then(render); render(); toast("共有を始めました。ほかの端末にリンクを送ってください");
+  }
+  else if (a === "syncJoin") joinShop($("#joinCode").value);
+  else if (a === "syncCopy") { const v = joinLink(); const done = () => toast("リンクをコピーしました");
+    try { navigator.clipboard.writeText(v).then(done, () => { const i = $("#shopLink"); i.focus(); i.select(); }); } catch(e){ const i = $("#shopLink"); i.focus(); i.select(); } }
+  else if (a === "syncStop") confirmSheet("この端末の共有をやめますか？", "この端末はほかの端末と同期しなくなります。いまのデータはこの端末に残ります。合言葉があれば、あとでまた参加できます。", "共有をやめる", () => {
+    stopListeners(); shop = null; S.base = null; try { localStorage.removeItem(SHOP_KEY); } catch(e){} setStatus("off"); render(); });
+  else if (a === "demoReset") confirmSheet("見本を最初に戻しますか？", "この見本で足した注文・お客さん・品目を消して、最初の状態に戻します。本番のデータは変わりません。", "最初に戻す", () => { resetDemo(); go("tables"); toast("見本を最初に戻しました"); });
+  else if (a === "wipe" && DEMO) toast("見本では「最初に戻す」を使ってください");
+  else if (a === "wipe") confirmSheet("すべて消しますか？", (shop ? "共有中のすべての端末から、" : "") + "メニュー・売上・お客さんの記録がすべて消えます。先にバックアップを保存してください。", "すべて消す", () => { const old = cardRefs(); D = seed(); dropGone(old); buildIndex(); save(); go("tables"); });
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "custSearch") { custQuery = e.target.value; const pos = e.target.selectionStart; render(); const i = $("#custSearch"); i.focus(); try { i.setSelectionRange(pos, pos); } catch(_){} }
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "restoreFile" && e.target.files[0]) {
+    const f = e.target.files[0]; const r = new FileReader();
+    r.onload = () => { try { const d = JSON.parse(r.result); if (!d || !Array.isArray(d.menu) || !Array.isArray(d.sales)) throw 0;
+      confirmSheet("バックアップから戻しますか？", "いまのデータはバックアップの内容に置き換わります。", "戻す", () => { const old = cardRefs(); D = normalize(d); D.customers.forEach(c => { delete c.cardH; delete c.cardP; }); dropGone(old); buildIndex(); save(); go("tables"); toast("バックアップから戻しました"); }); }
+      catch(_){ toast("このファイルは読み込めません"); } };
+    r.readAsText(f);
+  }
+});
+setInterval(() => { if (view === "tables" && !$(".scrim")) render(); }, 60000);
+
+/* ---------- 見本のデータ ---------- */
+/* 田中さんは獺祭が9杯目まで来ていて、新政（秋田）はまだ。実演で1杯ずつ頼むと「殿堂入り」と「秋田を制覇」が出る */
+function demoSeed(){
+  const d = seed(), now = Date.now(), today = bizDate(now), DAY = 864e5;
+  d.sampleMenu = false; d.demoDay = today;
+  d.settings.autoConfirm = false;  /* 確認の画面を見せながら説明できるように、自動では追加しない */
+  d.menu.splice(6, 0,
+    mk("日本酒","田酒 特別純米",["田酒","でんしゅ"],"一合:1200,半合:650,グラス:700"),
+    mk("日本酒","久保田 千寿",["久保田","くぼた"],"一合:1000,半合:550,グラス:600"),
+    mk("日本酒","鳳凰美田 純米吟醸",["鳳凰美田","ほうおうびでん"],"一合:1200,半合:650,グラス:700"),
+    mk("日本酒","鍋島 特別純米",["鍋島","なべしま"],"一合:1200,半合:650,グラス:700"),
+    mk("日本酒","酔鯨 特別純米",["酔鯨","すいげい"],"一合:1000,半合:550,グラス:600"));
+  let n = 7; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
+  const item = k => d.menu.find(m => m.name.startsWith(k));
+  const line = (k, qty, at, label) => { const it = item(k), v = it.variants.find(x => x.label === label) || it.variants[0], o = originOf(it);
+    return Object.assign({id:uid(), itemId:it.id, name:it.name, cat:it.cat, variant:v.label, price:v.price, go:v.go || 0, qty, at}, o ? {pref:o.pref, brewery:o.brewery} : {}); };
+  const cust = (name, kana, note) => { const c = {id:uid(), name, kana, note, createdAt:now - 70 * DAY}; d.customers.push(c); return c; };
+  const sale = (ago, table, cu, guests, method, lines, back) => {
+    const closedAt = back ? now - back * 6e4 : now - ago * DAY - Math.floor(rnd() * 150) * 6e4, total = lines.reduce((a, l) => a + l.price * l.qty, 0);
+    d.sales.push({id:uid(), table, openedAt:closedAt - 95 * 6e4, lastAt:closedAt - 20 * 6e4, guests, customerId:cu ? cu.id : null, lines, subtotal:total, discount:0, total, method, closedAt, biz:shiftDate(today, -ago), paidAt:method === "ツケ" ? null : closedAt}); };
+  const set = (g, list) => [line("お通し", g, now), ...list.map(x => line(x[0], x[1], now, x[2]))];
+  const tanaka = cust("田中", "たなか", "日本酒は冷やで");
+  [[56, [["獺祭",2,"グラス"],["黒龍",1,"グラス"],["刺身",1]]], [44, [["獺祭",2,"グラス"],["十四代",1,"グラス"],["だし巻き",1]]], [31, [["獺祭",1,"グラス"],["黒龍",2,"グラス"],["久保田",1,"グラス"],["焼き鳥",1]]],
+   [19, [["獺祭",2,"グラス"],["鳳凰美田",1,"グラス"],["刺身",1]]], [8, [["獺祭",2,"グラス"],["酔鯨",1,"グラス"],["黒龍",1,"グラス"],["唐揚げ",1]]]]
+    .forEach(([ago, l], i) => sale(ago, "田中", tanaka, i % 2 ? 2 : 1, i % 2 ? "カード" : "現金", set(i % 2 ? 2 : 1, l)));
+  const regs = [cust("佐藤","さとう","日本酒好き"), cust("鈴木","すずき",""), cust("高橋","たかはし","会社の集まりで利用"), cust("伊藤","いとう",""), cust("渡辺","わたなべ","")];
+  const sakes = ["獺祭","黒龍","新政","十四代","而今","飛露喜","田酒","久保田","鳳凰美田","鍋島","酔鯨"], foods = ["だし巻き","刺身","枝豆","唐揚げ","冷奴","焼き鳥","〆の"];
+  const visitors = ["小林","加藤","吉田","山田","松本","井上","木村","清水"];
+  const order = g => { const m = {}, l = []; const put = (k, q, v) => { const key = k + (v || ""); if (m[key]) m[key][1] += q; else l.push(m[key] = [k, q, v]); };
+    put("生ビール", g); for (let i = 0; i < g + 1; i++) put(pick(sakes), 1, pick(["グラス","グラス","一合"])); for (let i = 0; i < g; i++) put(pick(foods), 1); if (rnd() < .4) put("ハイボール", 1); return set(g, l); };
+  const slots = [35, 70, 110, 150, 190];
+  for (let ago = 45; ago >= 0; ago--) {
+    if (ago % 7 === 3) continue;  /* 定休日 */
+    const groups = ago ? 4 + Math.floor(rnd() * 4) : 3, names = [...visitors].sort(() => rnd() - .5);
+    for (let i = 0; i < groups; i++) { const g = 1 + Math.floor(rnd() * 4), cu = ago && rnd() < .15 ? pick(regs) : null;
+      sale(ago, cu ? cu.name : names[i], cu, g, pick(["現金","現金","カード","QR決済"]), order(g), ago ? 0 : slots[i]); }
+  }
+  sale(5, "伊藤", regs[3], 2, "ツケ", set(2, [["生ビール",2],["而今",2,"グラス"],["焼き鳥",1]]));
+  d.sales.sort((a, b) => a.closedAt - b.closedAt);
+  const open = (cu, guests, mins, last, list) => { d.open[cu.name] = {id:tid(cu.name), table:cu.name, openedAt:now - mins * 6e4, lastAt:now - last * 6e4, guests, customerId:cu.id, lines:set(guests, list).map(l => Object.assign(l, {at:now - last * 6e4}))}; };
+  open(regs[0], 2, 65, 12, [["生ビール",2],["而今",1,"一合"],["刺身",1],["だし巻き",1]]);
+  open(regs[1], 3, 30, 5, [["生ビール",3],["唐揚げ",1],["枝豆",1]]);
+  return d;
+}
+/* 日をまたいで開いても「今日」の見本になるように、全体の日付をずらす */
+function freshenDemo(){
+  const now = Date.now(), today = bizDate(now), num = s => Date.UTC(...s.split("-").map((x, i) => i === 1 ? x - 1 : +x)) / 864e5;
+  const days = D.demoDay ? num(today) - num(D.demoDay) : 0, ms = days * 864e5;
+  if (days > 0) {
+    for (const s of D.sales) { s.biz = shiftDate(s.biz, days); s.openedAt += ms; s.lastAt += ms; s.closedAt = Math.min(now, s.closedAt + ms); if (s.paidAt) s.paidAt += ms; s.lines.forEach(l => { l.at += ms; }); }
+    for (const c of D.customers) c.createdAt += ms;
+  }
+  const late = Math.min(...Object.values(D.open).map(t => now - t.lastAt));
+  if (late > 30 * 6e4 && isFinite(late)) { const add = late - 5 * 6e4; for (const t of Object.values(D.open)) { t.openedAt += add; t.lastAt += add; t.lines.forEach(l => { l.at += add; }); } }
+  D.demoDay = today; saveNow();
+}
+function resetDemo(){ const old = cardRefs(); D = demoSeed(); undoStack = []; dropGone(old); buildIndex(); salesDate = bizDate(Date.now()); save(); }
+
+/* ---------- PWA ---------- */
+try { if ("serviceWorker" in navigator && location.protocol === "https:" && window.top === window.self) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch(e){}
+
+window.__izk = {parseUtter, norm, get D(){ return D; }};
+if (DEMO) { $("#brand").textContent = "おあいそ 見本"; if (saved) freshenDemo(); else { D = demoSeed(); saveNow(); } }
+buildIndex(); render();
+/* 写真を読み込んでから共有を始める */
+hydratePhotos().then(() => {
+  render();
+  if (shop && FIREBASE_CONFIG) startSync("resume"); else queueCards();
+  { const m = location.hash.match(/^#join=([A-Za-z0-9-]+)/); if (m) { try { history.replaceState(null, "", location.pathname); } catch(e){} if (!DEMO && normCode(m[1]) !== shop) joinShop(m[1]); } }
+});
+})();
+</script>
+
+</body></html>

@@ -16,6 +16,9 @@ head = '''<!doctype html>
 </head><body>
 '''
 (root/'index.html').write_text(head + frag + '\n</body></html>\n')
+# お店に見せる見本：中身は同じで、保存先を分けて架空のデータを入れる（ホーム画面に追加しても見本が開くよう、マニフェストは付けない）
+demo = head.replace('<link rel="manifest" href="manifest.webmanifest">\n', '').replace('content="おあいそ"', 'content="おあいそ見本"')
+(root/'demo.html').write_text(demo + '<script>window.IZK_DEMO = true;</script>\n' + frag + '\n</body></html>\n')
 # お客さん用のページ：src/app.html の /*@card*/〜/*@end*/ とスタイルを共用する
 css = re.search(r'<style>(.*?)</style>', frag, re.S).group(1)
 shared = '\n'.join(re.findall(r'/\*@card\*/(.*?)/\*@end\*/', frag, re.S))

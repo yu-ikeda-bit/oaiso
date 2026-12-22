@@ -11,9 +11,10 @@
 - お会計のときに、だれの記録に残すかを確かめます（初めての方は自動で登録、同じ名前の方がいれば選ぶ、残さないことも可）
 - お客さん専用のQR：お客さんの画面で作ると、その方が自分のスマホで酒めぐりの地図とカードだけを見られます（`card.html`。お酒ごとの杯数と日付は載り、金額・メモは載りません）
 - データは使っている端末の中に保存されます。「共有」を始めたときの全データと、専用QRを作ったお客さんの地図とカードは Firebase にも置かれます
+- 見本モード（`demo.html`）：お店で説明するときに使います。架空のお客さんと売上が入っていて、保存先が別なので本番のデータは変わりません。「最初に戻す」で元に戻ります
 
 ## 開発
 
-`src/app.html` を編集してから `python3 build.py` を実行すると `index.html` と、お客さん用の `card.html`（`src/card.html` に共用部分を差し込んだもの）が作られます。
+`src/app.html` を編集してから `python3 build.py` を実行すると `index.html`、見本用の `demo.html`、お客さん用の `card.html`（`src/card.html` に共用部分を差し込んだもの）が作られます。
 
 `qrcode.js` は [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4（MIT）です。
