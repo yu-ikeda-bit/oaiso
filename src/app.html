@@ -215,6 +215,10 @@ tr.click{cursor:pointer}
 .label.gen .lb-sub{writing-mode:vertical-rl;font-size:min(10cqw, 7cqh);line-height:1.1;color:#4b443a;position:relative;max-height:70cqh;overflow:hidden;text-orientation:mixed}
 .label.gen .lb-seal{position:absolute;left:7%;bottom:6%;background:#b3261e;color:#fff;font-family:var(--f-disp);font-size:min(9cqw, 6.5cqh);line-height:1.05;padding:2px 3px;border-radius:2px;writing-mode:vertical-rl}
 .label.gen .lb-brew{position:absolute;right:7%;bottom:5%;font-size:min(7cqw, 5cqh);color:#4b443a;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scan{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+.scan .btn{display:flex;align-items:center;justify-content:center}
+.field.unsure label::after{content:"・確かめてください";color:var(--warn)}
+.field.unsure input,.field.unsure select{border-color:var(--warn)}
 .who{display:grid;gap:6px}
 .who button{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;min-height:44px}
 .who button small{display:block;color:var(--muted);font-weight:400}
@@ -1015,6 +1019,8 @@ function viewMenu(){
     <div class="field"><label for="setCutoff">営業日の区切り（この時刻までは前日扱い）</label><input id="setCutoff" type="number" min="0" max="12" value="${s.cutoff}"></div>
     <div class="field"><label><input type="checkbox" id="setAuto" ${s.autoConfirm ? "checked" : ""}> 音声の注文を確認なしで自動追加（取り消し可能）</label></div>
     <div class="field"><label for="setSec">自動追加までの秒数</label><input id="setSec" type="number" min="1" max="15" value="${s.confirmSec}"></div>
+    <div class="field"><label for="setScanU">ラベル読み取りのURL（店主さんが一度だけ設定）</label><input id="setScanU" type="url" value="${esc(s.scanUrl || "")}" placeholder="https://….workers.dev"></div>
+    <div class="field"><label for="setScanC">ラベル読み取り用の合言葉</label><input id="setScanC" value="${esc(s.scanCode || newShopCode())}" autocomplete="off" autocapitalize="characters"><span class="small muted">共有中の端末には自動で入ります。お店の外の人には教えないでください。</span></div>
     <div class="field"><label><input type="checkbox" id="setSpeak" ${s.speak ? "checked" : ""}> 追加した内容を声で読み上げる</label></div>
     <div class="row" style="margin-top:14px"><button class="btn pri" data-act="saveSettings">設定を保存</button></div>
     ${syncSection()}
@@ -1423,6 +1429,31 @@ function shrinkPhoto(file){
     img.src = url;
   });
 }
+/* ---------- ラベルの読み取り（worker/label-scan.js を通して Claude に送る） ---------- */
+const scanReady = () => !!(D.settings.scanUrl && D.settings.scanCode);
+function scanImage(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight)); const cv = document.createElement("canvas");
+      cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+      res(cv.toDataURL("image/jpeg", 0.8).split(",")[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("photo")); };
+    img.src = url;
+  });
+}
+const SCAN_ERR = {code:"読み取り用の合言葉が違います。設定を確かめてください", setup:"読み取りの設定がまだ終わっていません", credit:"読み取りの残高がなくなりました。店主さんに知らせてください", busy:"混み合っています。少し待ってもう一度撮ってください", photo:"この写真は読み込めません", net:"つながりません。電波を確かめるか、手で入れてください"};
+async function scanLabel(images){
+  if (!navigator.onLine) throw new Error("net");
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 60000);
+  try {
+    let res; try { res = await fetch(D.settings.scanUrl, {method:"POST", headers:{"content-type":"application/json", "x-staff-code":D.settings.scanCode}, body:JSON.stringify({images}), signal:ac.signal}); } catch(e){ throw new Error("net"); }
+    const v = await res.json().catch(() => ({})); if (!res.ok) throw new Error(v.error || "failed");
+    return v;
+  } finally { clearTimeout(timer); }
+}
 function autoLabel(it){
   const g = it && guessSake([it.name, ...(it.alias || [])]);
   return g ? `自動：${prefFull(g.pref)}（銘柄から判定）` : "自動（銘柄から判定できません）";
@@ -1432,6 +1463,9 @@ function itemSheet(it){
   const cats = [...new Set(["日本酒","ドリンク","料理", ...D.menu.map(m => m.cat)])];
   const vtext = it ? it.variants.map(v => v.label ? `${v.label} ${v.price}` : String(v.price)).join("\n") : "";
   openSheet(`<h2>${isNew ? "品目を追加" : "品目を編集"}</h2>
+    ${isNew && scanReady() ? `<div class="scan"><label class="btn pri" for="miScan">ラベルを撮って読み取る</label><input type="file" id="miScan" accept="image/*" capture="environment" hidden>
+      <label class="btn" for="miBack" id="miBackB" hidden>裏ラベルも撮る（蔵元・産地がわかります）</label><input type="file" id="miBack" accept="image/*" capture="environment" hidden>
+      <span class="small muted" id="miScanS" role="status">名前・呼び方・産地・蔵元と写真が入ります。値段は手で入れてください。</span></div>` : ""}
     <div class="field"><label for="miN">名前</label><input id="miN" value="${esc(it ? it.name : "")}" placeholder="例：獺祭 純米大吟醸45"></div>
     <div class="field"><label for="miC">分類</label><input id="miC" list="miCats" value="${esc(it ? it.cat : "日本酒")}"><datalist id="miCats">${cats.map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
     <div class="field"><label for="miA">呼び方（読みがな・略称をカンマ区切りで）</label><input id="miA" value="${esc(it ? (it.alias || []).join("、") : "")}" placeholder="例：獺祭、だっさい"></div>
@@ -1452,6 +1486,29 @@ function itemSheet(it){
     $("#miLX", el).onclick = () => { photo = ""; photoSet = true; showPhoto(); };
     const relabel = () => { const g = guessSake([$("#miN", el).value, ...$("#miA", el).value.split(/[,、，]/)]); $("#miP", el).options[0].textContent = g ? `自動：${prefFull(g.pref)}（銘柄から判定）` : "自動（銘柄から判定できません）"; $("#miB", el).placeholder = g ? g.brewery : "例：旭酒造"; };
     $("#miN", el).addEventListener("input", relabel); $("#miA", el).addEventListener("input", relabel);
+    if ($("#miScan", el)) {
+      const st = $("#miScanS", el), shots = [], auto = {};
+      /* 店員さんが手で直した欄は、読み直しても上書きしない */
+      const put = (sel, v) => { const i = $(sel, el); if (!i.value || i.value === auto[sel]) i.value = auto[sel] = v; };
+      const scan = async (file, k) => {
+        if (!file) return;
+        const b = [$("#miScan", el), $("#miBack", el)]; b.forEach(x => x.disabled = true); st.style.color = ""; st.textContent = "読み取っています…（10秒ほどかかることがあります）";
+        try {
+          shots[k] = await scanImage(file).catch(() => { throw new Error("photo"); });
+          if (k === 0) { shots.length = 1; photo = await shrinkPhoto(file); photoSet = true; showPhoto(); }
+          const v = await scanLabel(shots.filter(Boolean));
+          if (!v.name) { st.textContent = "ラベルを読めませんでした。近づけて撮り直すか、手で入れてください"; return; }
+          put("#miN", v.name); put("#miA", [...new Set([v.name.split(/\s/)[0], v.yomi].filter(Boolean))].join("、")); put("#miP", v.pref ? String(v.pref) : ""); put("#miB", v.brewery); relabel();
+          const un = v.unsure || [];
+          for (const [f, sel] of [["name", "#miN"], ["yomi", "#miA"], ["pref", "#miP"], ["brewery", "#miB"]]) $(sel, el).closest(".field").classList.toggle("unsure", un.includes(f));
+          $("#miBackB", el).hidden = false;
+          st.textContent = un.length ? "読み取りました。「確かめてください」の欄を見てから、値段を入れてください" : "読み取りました。内容を確かめて、値段を入れてください";
+        } catch(e){ st.style.color = "var(--warn)"; st.textContent = SCAN_ERR[e.message] || "読み取れませんでした。もう一度撮るか、手で入れてください"; }
+        finally { b.forEach(x => { x.disabled = false; x.value = ""; }); }
+      };
+      $("#miScan", el).onchange = e => scan(e.target.files[0], 0);
+      $("#miBack", el).onchange = e => scan(e.target.files[0], 1);
+    }
     $("[data-ok]", el).onclick = () => {
       const name = $("#miN", el).value.trim(); if (!name) { toast("名前を入れてください"); return; }
       const variants = $("#miV", el).value.split(/\n/).map(s => s.trim()).filter(Boolean).map(s => {
@@ -1548,11 +1605,14 @@ document.addEventListener("click", e => {
     const mode = $("#setMode").value === "table" ? "table" : "name";
     if (mode !== (s.mode || "name") && Object.keys(D.open).length) { toast("開いている伝票をすべてお会計してから、付け方を切り替えてください"); return; }
     s.mode = mode;
+    const su = $("#setScanU").value.trim(), sc = $("#setScanC").value.trim();
+    if (su && !/^https:\/\/[^\s]+$/.test(su)) { toast("ラベル読み取りのURLは https:// から入れてください"); return; }
+    if (su && sc.length < 20) { toast("ラベル読み取り用の合言葉は20文字以上にしてください"); return; }
     const tables = $("#setTables").value.split(/[,、，]/).map(x => x.trim()).filter(Boolean);
     if (tables.length) D.tables = [...new Set(tables)];
     s.otoshiName = $("#setOtoshi").value; s.autoOtoshi = $("#setAutoOtoshi").checked;
     s.idleMin = Math.max(5, +$("#setIdle").value || 40); s.cutoff = Math.min(12, Math.max(0, +$("#setCutoff").value || 0));
-    s.autoConfirm = $("#setAuto").checked; s.confirmSec = Math.min(15, Math.max(1, +$("#setSec").value || 4)); s.speak = $("#setSpeak").checked;
+    s.autoConfirm = $("#setAuto").checked; s.confirmSec = Math.min(15, Math.max(1, +$("#setSec").value || 4)); s.speak = $("#setSpeak").checked; s.scanUrl = su; s.scanCode = sc;
     save(); render(); toast("設定を保存しました");
   }
   else if (a === "backup") saveFile(`お会計バックアップ_${bizDate(Date.now())}.json`, JSON.stringify(D), "application/json");
