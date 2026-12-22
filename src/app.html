@@ -338,6 +338,10 @@ function seed(){
     settings:{mode:"name", cutoff:5, autoOtoshi:true, otoshiName:"お通し", idleMin:40, autoConfirm:true, confirmSec:4, speak:true},
     open:{}, sales:[], customers:[], past:[] };
 }
+/* まだ手を付けていない見本の品目。お店が登録・保存した品目（own）と、少しでも直した見本は含めない */
+const sampleSig = m => JSON.stringify([m.cat, m.name, m.alias || [], (m.variants || []).map(v => [v.label || "", v.price])]);
+const SAMPLE_SIGS = new Set(sampleMenu().map(sampleSig));
+function samplesLeft(){ return DEMO ? [] : D.menu.filter(m => !m.own && !m.soldOut && !m.label && !m.lb && m.pref == null && !m.brewery && SAMPLE_SIGS.has(sampleSig(m))); }
 /* ---------- 酒めぐり（飲んだお酒で日本地図を塗る・トレカ） ---------- */
 /*@card*/const PREFS = [null,"北海道","青森","岩手","宮城","秋田","山形","福島","茨城","栃木","群馬","埼玉","千葉","東京","神奈川","新潟","富山","石川","福井","山梨","長野","岐阜","静岡","愛知","三重","滋賀","京都","大阪","兵庫","奈良","和歌山","鳥取","島根","岡山","広島","山口","徳島","香川","愛媛","高知","福岡","佐賀","長崎","熊本","大分","宮崎","鹿児島","沖縄"];
 const prefFull = n => n ? PREFS[n] + (n === 1 ? "" : n === 13 ? "都" : (n === 26 || n === 27) ? "府" : "県") : "";
@@ -1053,7 +1057,7 @@ function banners(){
   let h = "";
   if (!storageOK) h += `<div class="banner">この画面ではデータを端末に保存できません。閉じると消えるので、本番はホーム画面に追加したアプリで使ってください。</div>`;
   if (DEMO) h += `<div class="banner"><span>見本です。お客さんも売上も架空のもので、何を押しても本番のデータは変わりません。</span><button class="btn sm" data-act="demoReset">最初に戻す</button></div>`;
-  else if (D.sampleMenu && view === "tables") h += `<div class="banner"><span>いま入っているメニューはサンプルです。お店のメニューに置き換えてから使ってください。</span><button class="btn sm" data-act="goMenu">メニューを編集</button></div>`;
+  else if (view === "tables") { const n = samplesLeft().length; if (n) h += `<div class="banner"><span>見本のメニューが${n}品残っています。お店のメニューに置き換えてから使ってください。</span><button class="btn sm" data-act="goMenu">メニューを編集</button></div>`; }
   return h;
 }
 function tableChips(t){
@@ -1190,6 +1194,7 @@ function viewMenu(){
   const s = D.settings;
   return `<div class="row" style="margin-bottom:4px"><h2 class="grow">メニュー</h2><button class="btn pri sm" data-act="editItem" data-id="">＋ 品目を追加</button></div>
     <p class="small muted" style="margin:0">「呼び方」に読みがなや略称を入れておくと、音声で聞き取りやすくなります。</p>
+    ${(n => n ? `<div class="banner" style="margin:12px 0 0"><span>見本のメニューが${n}品残っています。</span><button class="btn sm" data-act="clearSample">見本をまとめて消す</button></div>` : "")(samplesLeft().length)}
     ${groups || `<div class="empty-note">メニューがありません。</div>`}
     ${D.past.length ? `<h3>前に出していた品目</h3><p class="small muted" style="margin:0 0 6px">お客さんのお酒カードには、写真と産地が残っています。また仕入れたら「また出す」で戻せます。</p><div class="list">${D.past.map(m => `<button data-act="pastItem" data-id="${m.id}"><div class="grow"><b>${esc(m.name)}</b><div class="small muted">${esc(m.cat)}${m.label ? "・写真あり" : ""}</div></div><span class="small" style="color:var(--ai);font-weight:700">また出す ›</span></button>`).join("")}</div>` : ""}
     <h2 style="margin-top:28px">設定</h2>
@@ -1780,7 +1785,7 @@ function itemSheet(it){
         const old = D.past.find(m => norm(m.name) === norm(name));
         if (old) { o = old; back = true; D.past = D.past.filter(m => m !== old); delete o.gone; }
       }
-      Object.assign(o, {name, cat:$("#miC", el).value.trim() || "その他", alias, variants});
+      Object.assign(o, {own:true, name, cat:$("#miC", el).value.trim() || "その他", alias, variants});
       const pv = $("#miP", el).value; if (pv === "") { if (!back) delete o.pref; } else o.pref = +pv;
       const bv = $("#miB", el).value.trim(); if (bv) o.brewery = bv; else if (!back) delete o.brewery;
       if (photoSet) { delete o.lb; if (photo) o.label = photo; else delete o.label; }
@@ -1798,6 +1803,27 @@ function itemSheet(it){
   });
 }
 
+/* 見本をまとめて消す。印を外したものは、お店の品目として残す */
+function clearSampleSheet(){
+  const list = samplesLeft(); if (!list.length) { toast("見本はもう残っていません"); return; }
+  openSheet(`<h2>見本をまとめて消す</h2><p>印の付いた見本を消します。お店でも出すものは、印を外すと残ります。お店で登録した品目と、内容を直した見本は消えません。${list.some(m => wasOrdered(m.id)) ? "注文に使った見本は「前に出していた品目」に移ります。" : ""}</p>
+    ${[...new Set(list.map(m => m.cat))].map(c => `<h3>${esc(c)}</h3>${list.filter(m => m.cat === c).map(m => `<div class="field"><label><input type="checkbox" data-s="${esc(m.id)}" checked> <span class="grow">${esc(m.name)}</span><span class="small muted num">${m.variants.map(v => yen(v.price)).join("／")}</span></label></div>`).join("")}`).join("")}
+    <div class="acts" style="position:sticky;bottom:-18px;background:var(--surface);padding:12px 0"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok></button></div>`, el => {
+    const boxes = [...el.querySelectorAll("[data-s]")], ok = $("[data-ok]", el);
+    const label = () => { const n = boxes.filter(b => b.checked).length; ok.textContent = n ? `${n}品を消す` : "すべて残す"; ok.style.cssText = n ? "background:var(--danger);border-color:var(--danger)" : ""; };
+    boxes.forEach(b => b.onchange = label); label();
+    $("[data-x]", el).onclick = closeSheet;
+    ok.onclick = () => {
+      const drop = new Set(boxes.filter(b => b.checked).map(b => b.dataset.s)), shown = new Set(boxes.map(b => b.dataset.s));
+      /* 開いている間に、ほかの端末で直された品目は消さない */
+      const now = samplesLeft().filter(m => shown.has(m.id)), gone = now.filter(m => drop.has(m.id));
+      now.forEach(m => { if (!drop.has(m.id)) m.own = true; });
+      D.menu = D.menu.filter(m => !gone.includes(m));
+      gone.forEach(m => { if (wasOrdered(m.id)) { m.gone = true; D.past.push(m); } });
+      D.sampleMenu = false; buildIndex(); save(); closeSheet(); render(); toast(gone.length ? `見本を${gone.length}品消しました` : "見本をお店の品目として残しました");
+    };
+  });
+}
 function pastSheet(it){
   if (!it) return;
   openSheet(`<h2>${esc(it.name)}</h2><p>もう一度メニューに出しますか？値段は前のままです。戻したあとに直せます。</p>
@@ -1805,7 +1831,7 @@ function pastSheet(it){
     $("[data-x]", el).onclick = closeSheet;
     $("[data-ok]", el).onclick = () => {
       if (D.menu.some(m => norm(m.name) === norm(it.name))) { toast("同じ名前の品目がもうメニューにあります"); return; }
-      D.past = D.past.filter(m => m !== it); delete it.gone; D.menu.push(it); buildIndex(); save(); closeSheet(); render(); toast(it.name + "をメニューに戻しました"); };
+      D.past = D.past.filter(m => m !== it); delete it.gone; it.own = true; D.menu.push(it); buildIndex(); save(); closeSheet(); render(); toast(it.name + "をメニューに戻しました"); };
     $("[data-del]", el).onclick = () => confirmSheet("完全に消しますか？", esc(it.name) + "の写真と産地を消します。お客さんのお酒カードからも写真が消えます。元には戻せません。", "完全に消す", () => { D.past = D.past.filter(m => m !== it); save(); render(); });
   });
 }
@@ -1856,6 +1882,7 @@ document.addEventListener("click", e => {
   else if (a === "newCust") custEditSheet(null);
   else if (a === "showCust") custDetail(D.customers.find(c => c.id === b.dataset.id));
   else if (a === "pastItem") pastSheet(D.past.find(m => m.id === b.dataset.id));
+  else if (a === "clearSample") clearSampleSheet();
   else if (a === "editItem") itemSheet(D.menu.find(m => m.id === b.dataset.id) || null);
   else if (a === "saveSettings") {
     const s = D.settings;
