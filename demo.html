@@ -5,13 +5,13 @@
 <meta name="theme-color" content="#24466e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="おあいそ見本">
+<meta name="apple-mobile-web-app-title" content="ほろめぐり見本">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 </head><body>
 <script>window.IZK_DEMO = true;</script>
-<title>おあいそ</title>
+<title>ほろめぐり</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
@@ -168,7 +168,7 @@ tr.click{cursor:pointer}
 .list > button:first-child{border-top:0}
 .toast{position:fixed;z-index:30;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 64px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:700;font-size:14px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 32px)}
 .toast button{white-space:nowrap;flex:none;border:0;background:transparent;color:var(--sugi-soft);font-weight:700;text-decoration:underline}
-/* 酒めぐり */
+/* ほろめぐり */
 .jpmap{width:100%;height:auto;display:block}
 .jpmap path{fill:var(--sunk);stroke:var(--surface);stroke-width:1.2;stroke-linejoin:round;transition:fill .3s}
 .jpmap path.on1{fill:#93ad4f}.jpmap path.on2{fill:#768f3a}.jpmap path.on3{fill:var(--sugi)}
@@ -255,7 +255,7 @@ tr.click{cursor:pointer}
 </style>
 
 <header class="top">
-  <div class="brand" id="brand">おあいそ</div>
+  <div class="brand" id="brand">ほろめぐり</div>
   <span class="sync" id="syncDot" hidden></span>
   <div class="today num" id="todaySum"></div>
 </header>
@@ -355,7 +355,7 @@ function seed(){
 const sampleSig = m => JSON.stringify([m.cat, m.name, m.alias || [], (m.variants || []).map(v => [v.label || "", v.price])]);
 const SAMPLE_SIGS = new Set(sampleMenu().map(sampleSig));
 function samplesLeft(){ return DEMO ? [] : D.menu.filter(m => !m.own && !m.soldOut && !m.label && !m.lb && m.pref == null && !m.brewery && SAMPLE_SIGS.has(sampleSig(m))); }
-/* ---------- 酒めぐり（飲んだお酒で日本地図を塗る・トレカ） ---------- */
+/* ---------- ほろめぐり（飲んだお酒で日本地図を塗る・トレカ） ---------- */
 /*@card*/const PREFS = [null,"北海道","青森","岩手","宮城","秋田","山形","福島","茨城","栃木","群馬","埼玉","千葉","東京","神奈川","新潟","富山","石川","福井","山梨","長野","岐阜","静岡","愛知","三重","滋賀","京都","大阪","兵庫","奈良","和歌山","鳥取","島根","岡山","広島","山口","徳島","香川","愛媛","高知","福岡","佐賀","長崎","熊本","大分","宮崎","鹿児島","沖縄"];
 const prefFull = n => n ? PREFS[n] + (n === 1 ? "" : n === 13 ? "都" : (n === 26 || n === 27) ? "府" : "県") : "";
 /* 銘柄 → [都道府県番号, 蔵元]。メニューの名前・呼び方に銘柄が入っていれば産地を自動で入れる */
@@ -472,7 +472,7 @@ const custName = id => (D.customers.find(c => c.id === id) || {}).name || "";
 const repName = t => t.customerId && custName(t.customerId) || (nameMode() ? stripHonor(t.table) : "代表の方");
 const san = n => HONOR.test(n) || n === "代表の方" ? n : n + "さん";
 function byText(t, l){ return (l.by || []).filter(b => b.c).map(b => `${b.c === SELF ? repName(t) : custName(b.c)}${l.qty > 1 ? "×" + Math.min(b.n, l.qty) : ""}`).join("・"); }
-/* お客さんの酒めぐり：お会計の記録から自動で集計する */
+/* お客さんのほろめぐり：お会計の記録から自動で集計する */
 function sakeLog(custId, sales){
   sales = sales || salesOf(custId);
   const cards = {}, prefs = {};
@@ -539,7 +539,7 @@ function sakeSheet(cu, sel){
   const locked = menuOrigins().filter(x => !have.has(x.m.id) && !log.cards.some(c => c.name === x.m.name));
   const selCards = sel ? log.cards.filter(c => c.pref === sel) : null;
   const selLocked = sel ? locked.filter(x => x.o.pref === sel) : null;
-  const html = `<h2>${esc(cu.name)}さんの酒めぐり</h2>
+  const html = `<h2>${esc(cu.name)}さんのほろめぐり</h2>
     <div class="kpis"><div class="kpi main"><span>制覇した都道府県</span><b class="num">${log.prefCount}<small> / 47</small></b></div><div class="kpi"><span>集めたカード</span><b class="num">${log.cards.length}枚</b></div><div class="kpi"><span>この店のお酒で未体験</span><b class="num">${locked.length}枚</b></div></div>
     <div class="mapwrap">${jpMapSvg(fill, {sel})}</div>
     <p class="small muted" style="margin:4px 0 0;text-align:center">${sel ? `<b>${esc(prefFull(sel))}</b>：${selCards.length ? selCards.map(c => esc(c.name)).join("、") : "まだ飲んでいません"}${selLocked.length ? `（この店に ${selLocked.map(x => esc(x.m.name)).join("、")} があります）` : ""}　<button class="btn sm ghost" data-unsel>選択をやめる</button>` : "県を押すと、そこのお酒が見られます。色が濃いほど、その県のお酒をたくさんの種類飲んでいます。"}</p>
@@ -562,7 +562,7 @@ function cardSheet(cu, c){
   const next = c.rank === 1 ? `あと${3 - c.cups}杯で「なじみ」` : c.rank === 2 ? `あと${10 - c.cups}杯で「殿堂入り」` : "最高ランクです";
   openSheet(`${bigCard(c, cu.name)}
     <p class="small muted" style="text-align:center">${next}</p>
-    <div class="acts"><button class="btn" data-back>酒めぐりへ戻る</button><button class="btn pri" data-x>閉じる</button></div>`, el => {
+    <div class="acts"><button class="btn" data-back>ほろめぐりへ戻る</button><button class="btn pri" data-x>閉じる</button></div>`, el => {
     $("[data-x]", el).onclick = closeSheet;
     $("[data-back]", el).onclick = () => sakeSheet(cu);
   });
@@ -864,7 +864,7 @@ async function publishCards(){
 window.addEventListener("online", () => queueCards());
 function qrSheet(c){
   if (!c.card) {
-    openSheet(`<h2>${esc(c.name)}さん専用のQR</h2><p>読み取ると、お客さんのスマホで自分の酒めぐり（地図とお酒カード）を見られます。飲んだお酒の名前・杯数・日付が載り、金額・メモ・ほかの方の記録は載りません。</p>
+    openSheet(`<h2>${esc(c.name)}さん専用のQR</h2><p>読み取ると、お客さんのスマホで自分のほろめぐり（地図とお酒カード）を見られます。飲んだお酒の名前・杯数・日付が載り、金額・メモ・ほかの方の記録は載りません。</p>
       <div class="field"><label for="qrN">ページに出す名前（お客さんに見えます）</label><input id="qrN" value="${esc(c.cardName || c.name)}"></div>
       <p class="small muted">QRやリンクを受け取った人はだれでも見られるので、ご本人にだけ渡してください。</p>
       <div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok>QRを作る</button></div>`, el => {
@@ -1514,7 +1514,7 @@ function sakeChip(id){
 function sakeTeaser(c){
   const log = sakeLog(c.id);
   const fill = {}; for (const p in log.prefs) fill[p] = log.prefs[p].size;
-  return `<h3>酒めぐり</h3><button class="sake-teaser" data-sake><div class="mini">${jpMapSvg(fill)}</div><div class="grow"><b class="num" style="font-size:22px">${log.prefCount}<span class="small muted"> / 47都道府県</span></b>
+  return `<h3>ほろめぐり</h3><button class="sake-teaser" data-sake><div class="mini">${jpMapSvg(fill)}</div><div class="grow"><b class="num" style="font-size:22px">${log.prefCount}<span class="small muted"> / 47都道府県</span></b>
     <div class="small muted">${log.cards.length ? `お酒カード ${log.cards.length}枚・` + esc(log.cards.slice(-3).reverse().map(x => x.name).join("、")) : "お会計すると、頼んだお酒で地図が埋まっていきます"}</div><div class="small" style="color:var(--ai);font-weight:700;margin-top:4px">地図とカードを見る ›</div></div></button>`;
 }
 function custDetail(c){
@@ -1743,7 +1743,7 @@ function itemSheet(it){
     <div class="field"><label for="miN">名前</label><input id="miN" value="${esc(it ? it.name : "")}" placeholder="例：獺祭 純米大吟醸45"></div>
     <div class="field"><label for="miC">分類</label><input id="miC" list="miCats" value="${esc(it ? it.cat : "日本酒")}"><datalist id="miCats">${cats.map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
     <div class="field"><label for="miA">呼び方（読みがな・略称をカンマ区切りで）</label><input id="miA" value="${esc(it ? (it.alias || []).join("、") : "")}" placeholder="例：獺祭、だっさい"></div>
-    <div class="field"><label for="miP">産地（酒めぐりの地図に入ります）</label><select id="miP"><option value="">${esc(autoLabel(it))}</option><option value="0" ${it && it.pref === 0 ? "selected" : ""}>地図に入れない</option>${PREFS.map((p, i) => i ? `<option value="${i}" ${it && +it.pref === i ? "selected" : ""}>${prefFull(i)}</option>` : "").join("")}</select></div>
+    <div class="field"><label for="miP">産地（ほろめぐりの地図に入ります）</label><select id="miP"><option value="">${esc(autoLabel(it))}</option><option value="0" ${it && it.pref === 0 ? "selected" : ""}>地図に入れない</option>${PREFS.map((p, i) => i ? `<option value="${i}" ${it && +it.pref === i ? "selected" : ""}>${prefFull(i)}</option>` : "").join("")}</select></div>
     <div class="field"><label for="miB">蔵元（カードに表示されます）</label><input id="miB" value="${esc(it ? it.brewery || "" : "")}" placeholder="${esc((it && (originOf(it) || {}).brewery) || "例：旭酒造")}"></div>
     <div class="field"><label>ボトルのラベル写真（お酒カードの絵になります）</label><div class="row"><div class="lbl-prev" id="miLP"></div>
       <label class="btn sm" for="miL" style="display:inline-flex;align-items:center">写真を撮る・選ぶ</label><input type="file" id="miL" accept="image/*" capture="environment" hidden>
@@ -2003,7 +2003,7 @@ function resetDemo(){ const old = cardRefs(); D = demoSeed(); undoStack = []; dr
 try { if ("serviceWorker" in navigator && location.protocol === "https:" && window.top === window.self) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch(e){}
 
 window.__izk = {parseUtter, norm, get D(){ return D; }};
-if (DEMO) { $("#brand").textContent = "おあいそ 見本"; if (saved) freshenDemo(); else { D = demoSeed(); saveNow(); } }
+if (DEMO) { $("#brand").textContent = "ほろめぐり 見本"; if (saved) freshenDemo(); else { D = demoSeed(); saveNow(); } }
 buildIndex(); render();
 /* 写真を読み込んでから共有を始める */
 hydratePhotos().then(() => {

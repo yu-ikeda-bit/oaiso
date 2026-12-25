@@ -8,7 +8,7 @@ head = '''<!doctype html>
 <meta name="theme-color" content="#24466e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="おあいそ">
+<meta name="apple-mobile-web-app-title" content="ほろめぐり">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -17,7 +17,7 @@ head = '''<!doctype html>
 '''
 (root/'index.html').write_text(head + frag + '\n</body></html>\n')
 # お店に見せる見本：中身は同じで、保存先を分けて架空のデータを入れる（ホーム画面に追加しても見本が開くよう、マニフェストは付けない）
-demo = head.replace('<link rel="manifest" href="manifest.webmanifest">\n', '').replace('content="おあいそ"', 'content="おあいそ見本"')
+demo = head.replace('<link rel="manifest" href="manifest.webmanifest">\n', '').replace('content="ほろめぐり"', 'content="ほろめぐり見本"')
 (root/'demo.html').write_text(demo + '<script>window.IZK_DEMO = true;</script>\n' + frag + '\n</body></html>\n')
 # お客さん用のページ：src/app.html の /*@card*/〜/*@end*/ とスタイルを共用する
 css = re.search(r'<style>(.*?)</style>', frag, re.S).group(1)
