@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="飲んだ日本酒を記録して、日本地図を塗りつぶすアプリ">
+<meta name="theme-color" content="#24466e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ほろめぐり">
+<title>ほろめぐり</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>/*@css*/
+/* お客さん用のほろめぐり */
+body{margin:0}[hidden]{display:none!important}img{max-width:100%}
+input,select,textarea{font-size:16px}
+.hpage{max-width:640px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(110px + env(safe-area-inset-bottom,0px))}
+.hpage h1{font-family:var(--f-disp);font-size:26px;margin:0 0 12px;text-wrap:balance}
+.hnav{position:fixed;inset:auto 0 0;z-index:8;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.hnav div{max-width:640px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:center;height:64px}
+.hnav button{border:0;background:transparent;height:64px;font-size:12px;font-weight:700;color:var(--muted)}
+.hnav button[aria-current="page"]{color:var(--ai);box-shadow:inset 0 3px var(--ai)}
+.hnav .add{justify-self:center;width:68px;height:68px;margin-top:-26px;border-radius:50%;background:var(--ai);color:var(--ai-ink);border:4px solid var(--bg);font-size:13px;line-height:1.15}
+.shot{display:grid;place-items:center;gap:6px;border:2px dashed var(--line);border-radius:14px;min-height:150px;padding:14px;text-align:center;font-weight:700;cursor:pointer;background:var(--bg)}
+.shot img{height:200px;border-radius:8px;display:block}
+.sug{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.sug button{border:0;border-top:1px solid var(--line);background:var(--surface);text-align:left;padding:10px 12px;min-height:44px}
+.sug button:first-child{border-top:0}
+.sug small{color:var(--muted);margin-left:8px}
+.stars{display:flex}
+.stars button{border:0;background:transparent;font-size:28px;line-height:1;width:44px;height:44px;color:var(--line)}
+.stars button.on{color:#c49a2c}
+.step{display:flex;align-items:center;gap:14px}
+.step button{width:48px;min-height:44px;padding:0;font-size:20px}
+.step b{font-size:20px;min-width:3em;text-align:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two .field{min-width:0}
+.rec{display:flex;gap:12px;align-items:center;width:100%}
+.rec .th{width:44px;height:60px;border-radius:6px;object-fit:cover;flex:none;background:var(--sunk);display:grid;place-items:center;font-size:12px;color:var(--muted)}
+.win{text-align:center}
+.win .bigp{width:150px;height:150px;margin:4px auto 10px}
+.win .bigp svg{width:100%;height:100%}.win .bigp path{fill:var(--sugi)}
+.win h2{font-size:28px}
+.steps{padding-left:1.4em;margin:8px 0}.steps li{margin:6px 0}
+.qrbox svg{width:100%;height:auto;display:block}
+</style>
+</head><body>
+<main class="hpage" id="page"></main>
+<nav class="hnav" id="nav" hidden><div>
+  <button data-tab="map">地図</button><button data-tab="cards">お酒カード</button>
+  <button class="add" id="add">飲んだ<br>＋</button>
+  <button data-tab="list">記録</button><button data-tab="set">設定</button></div></nav>
+<div id="sheetRoot"></div><div id="toastRoot" role="status"></div>
+<script>
+(function(){
+"use strict";
+/* LINE の中で開くと記録が別の場所に残ってしまうので、普段のブラウザで開き直す */
+if (/ Line\//i.test(navigator.userAgent) && !/openExternalBrowser/.test(location.search)) { location.replace(location.pathname + "?openExternalBrowser=1" + location.hash); return; }
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+/*@shared*/
+const KEY = "horo-data-v1", IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const uid = () => [...crypto.getRandomValues(new Uint8Array(10))].map(x => x.toString(16).padStart(2, "0")).join("");
+const today = () => { const d = new Date(Date.now() - 5 * 3600e3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };  /* 朝5時までは前の日の分にする */
+
+/* ---------- 保存（記録は localStorage、写真は IndexedDB） ---------- */
+const photos = {};
+function findItem(id){ return photos[id] ? {label:photos[id]} : null; }
+function tidyDrink(d){
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(d.day) ? d.day : today(), int = (v, a, b) => Math.min(b, Math.max(a, Math.trunc(+v) || 0));
+  return {id:/^[0-9a-f]{20}$/.test(d.id) ? d.id : uid(), name:String(d.name || "").slice(0, 80), pref:int(d.pref, 0, 47), brewery:String(d.brewery || "").slice(0, 60), day,
+    cups:int(d.cups, 1, 99), place:String(d.place || "").slice(0, 60), memo:String(d.memo || "").slice(0, 500), rate:int(d.rate, 0, 5), at:+d.at || Date.now(), ph:!!d.ph};
+}
+function tidy(o){ o = o || {}; const s = o.settings || {}; return {started:!!o.started, name:String(o.name || "").slice(0, 20), drinks:(Array.isArray(o.drinks) ? o.drinks : []).filter(d => d && d.name).map(tidyDrink), settings:{scanUrl:String(s.scanUrl || ""), scanCode:String(s.scanCode || "")}}; }
+let D; try { D = tidy(JSON.parse(localStorage.getItem(KEY))); } catch(e){ D = tidy(); }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(D)); return true; } catch(e){ toast("保存できませんでした。スマホの空き容量を確かめてください"); return false; } }
+let dbp = null;
+const db = () => dbp || (dbp = new Promise((res, rej) => { const q = indexedDB.open("horo-photos", 1); q.onupgradeneeded = () => q.result.createObjectStore("photo"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }));
+async function photoTx(fn){ const tx = (await db()).transaction("photo", "readwrite"); fn(tx.objectStore("photo")); await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); }); }
+async function loadPhotos(){
+  const st = (await db()).transaction("photo").objectStore("photo");
+  const get = q => new Promise((res, rej) => { q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+  const [k, v] = await Promise.all([get(st.getAllKeys()), get(st.getAll())]); k.forEach((x, i) => { photos[x] = v[i]; });
+}
+
+/* ---------- 銘柄の候補 ---------- */
+let brands = [];  /* [名前, 蔵元, 県番号, 検索用] */
+for (const k of Object.keys(SAKE_DB)) brands.push([k, SAKE_DB[k][1], SAKE_DB[k][0], norm(k)]);
+async function loadBrands(){
+  const r = await fetch("brands.json"); if (!r.ok) return;
+  const own = new Set(brands.map(b => b[3]));
+  for (const [n, b, p] of await r.json()) { const k = norm(n); if (k && !own.has(k)) brands.push([n, b, p, k]); }
+}
+/* 打った名前に銘柄が入っているもの（長い順）、続いて打ちかけの銘柄 */
+function suggest(q){
+  const k = norm(q); if (!k) return {hit:[], more:[]};
+  const head = norm(String(q).trim().split(/\s/)[0]), long = (a, b) => b[3].length - a[3].length;
+  let hit = brands.filter(b => b[3].length > 1 ? k.startsWith(b[3]) : head === b[3]).sort(long);
+  if (!hit.length) hit = brands.filter(b => b[3].length > 1 && b[0] in SAKE_DB && k.includes(b[3])).sort(long);  /* 醸し人九平次 など、銘柄が途中にあるもの */
+  const more = brands.filter(b => b[3] !== k && b[3].startsWith(k));  /* 並びは brands.json のまま（人気の銘柄が先） */
+  return {hit, more};
+}
+/* 同じ名前の銘柄が別の県にもあるときは、自動では決めない */
+function sureOrigin(q){ const {hit} = suggest(q); if (!hit.length) return null; const top = hit.filter(b => b[3] === hit[0][3]); return top.length === 1 ? top[0] : null; }
+
+/* ---------- 集計 ---------- */
+function cardsOf(){
+  const m = new Map();
+  for (const d of [...D.drinks].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.at - b.at)) {
+    const k = norm(d.name); let c = m.get(k);
+    if (!c) m.set(k, c = {key:k, itemId:"", no:m.size + 1, name:d.name, pref:0, brewery:"", cups:0, go:0, firstBiz:d.day, lastBiz:d.day, ids:[]});
+    c.cups += d.cups; c.lastBiz = d.day; c.ids.push(d.id); if (d.pref) c.pref = d.pref; if (d.brewery) c.brewery = d.brewery; if (photos[d.id]) c.itemId = d.id;
+  }
+  const l = [...m.values()]; l.forEach(c => { c.rank = c.cups >= 10 ? 3 : c.cups >= 3 ? 2 : 1; }); return l;
+}
+const fillOf = cards => { const f = {}; for (const c of cards) if (c.pref) f[c.pref] = (f[c.pref] || 0) + 1; return f; };
+
+/* ---------- 画面 ---------- */
+let tab = "map", sel = null, toastT = 0;
+function toast(t){ $("#toastRoot").innerHTML = `<div class="toast">${esc(t)}</div>`; clearTimeout(toastT); toastT = setTimeout(() => { $("#toastRoot").innerHTML = ""; }, 3200); }
+function close(){ $("#sheetRoot").innerHTML = ""; }
+function sheet(html, wire, stay){
+  $("#sheetRoot").innerHTML = `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  const el = $("#sheetRoot .sheet"); $$("[data-x]", el).forEach(b => b.onclick = close);
+  $(".scrim").onclick = e => { if (e.target === e.currentTarget && !stay) close(); }; if (wire) wire(el);
+}
+const standalone = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function draw(){
+  if (!D.started) { welcome(); return; }
+  $("#nav").hidden = false; $$("#nav [data-tab]").forEach(b => { if (b.dataset.tab === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  const cards = cardsOf(), fill = fillOf(cards);
+  ({map:drawMap, cards:drawCards, list:drawList, set:drawSet})[tab](cards, fill);
+}
+const who = () => D.name ? `${D.name}さんの` : "わたしの";
+function drawMap(cards, fill){
+  const here = sel ? cards.filter(c => c.pref === sel) : [], n = Object.keys(fill).length;
+  $("#page").innerHTML = `<h1>${esc(who())}ほろめぐり</h1>
+    <div class="kpis"><div class="kpi main"><span>制覇した都道府県</span><b class="num">${n}<small> / 47</small></b></div><div class="kpi"><span>集めたお酒カード</span><b class="num">${cards.length}枚</b></div></div>
+    <div class="mapwrap">${jpMapSvg(fill, {sel})}</div>
+    <p class="small muted" style="margin:4px 0 0;text-align:center">${sel ? `<b>${esc(prefFull(sel))}</b>：${here.length ? here.map(c => esc(c.name)).join("、") : "まだ飲んでいません"}` : cards.length ? "県を押すと、そこのお酒が見られます。" : "下の「飲んだ ＋」から、最初の1杯を記録しましょう。"}</p>
+    ${here.length ? `<div class="cards" style="margin-top:12px">${here.map(c => sakeCard(c)).join("")}</div>` : ""}`;
+  $$(".jpmap path").forEach(p => p.onclick = () => { const k = +p.dataset.pref; sel = k === sel ? null : k; draw(); });
+  wireCards(cards);
+}
+function wireCards(cards){ $$("#page [data-card]").forEach(b => b.onclick = () => openCard(cards.find(c => c.key === b.dataset.card))); }
+function drawCards(cards){
+  $("#page").innerHTML = `<h1>お酒カード</h1>${cards.length ? `<div class="cards">${cards.map(c => sakeCard(c)).join("")}</div>` : `<div class="empty-note">飲んだお酒を記録すると、ここにカードがたまります。</div>`}
+    <p class="small muted">3杯で「なじみ」、10杯で「殿堂入り」になります。</p>`;
+  wireCards(cards);
+}
+function drawList(){
+  const l = [...D.drinks].sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : b.at - a.at);
+  $("#page").innerHTML = `<h1>記録</h1>${l.length ? `<div class="list">${l.map(d => `<button data-id="${d.id}"><span class="rec">${photos[d.id] ? `<img class="th" src="${esc(photos[d.id])}" alt="">` : `<span class="th">${esc(PREFS[d.pref] || "")}</span>`}<span class="grow"><b>${esc(d.name)}</b><br><span class="small muted">${esc([dateLabel(d.day), d.cups + "杯", d.place, d.rate ? "★".repeat(d.rate) : ""].filter(Boolean).join("・"))}</span>${d.pref ? "" : `<br><span class="small" style="color:var(--warn)">産地を入れると地図に入ります</span>`}</span></span></button>`).join("")}</div>` : `<div class="empty-note">まだ記録がありません。</div>`}`;
+  $$("#page [data-id]").forEach(b => b.onclick = () => edit(D.drinks.find(d => d.id === b.dataset.id)));
+}
+function openCard(c){
+  if (!c) return;
+  sheet(`${bigCard(c, D.name)}<div class="acts"><button class="btn" data-x>閉じる</button><button class="btn pri" data-more>もう一度飲んだ</button></div>`, el => {
+    if (!D.name) $(".bc-owner", el).remove();
+    $("[data-more]", el).onclick = () => edit(null, {name:c.name, pref:c.pref, brewery:c.brewery});
+  });
+}
+
+/* ---------- 写真 ---------- */
+function readPhoto(file, draw){
+  return new Promise((res, rej) => { const url = URL.createObjectURL(file), img = new Image(); img.onload = () => { try { res(draw(img)); } catch(e){ rej(e); } URL.revokeObjectURL(url); }; img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("photo")); }; img.src = url; });
+}
+function jpeg(img, W, H, sx, sy, sw, sh, q){ const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, W, H); return cv.toDataURL("image/jpeg", q); }
+const shrink = file => readPhoto(file, img => {
+  const W = 450, H = 630, r = W / H; let sw = img.naturalWidth, sh = img.naturalHeight, sx = 0, sy = 0;
+  if (sw / sh > r) { const w = sh * r; sx = (sw - w) / 2; sw = w; } else { const h = sw / r; sy = (sh - h) / 2; sh = h; }
+  return jpeg(img, W, H, sx, sy, sw, sh, .78);
+});
+const scanReady = () => !!(D.settings.scanUrl && D.settings.scanCode);
+const SCAN_ERR = {code:"読み取り用の合言葉が違います", setup:"読み取りの設定がまだ終わっていません", credit:"読み取りの残高がなくなりました", busy:"混み合っています", net:"つながりません"};
+async function scan(file){
+  const data = await readPhoto(file, img => { const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight)), w = img.naturalWidth, h = img.naturalHeight; return jpeg(img, Math.round(w * k), Math.round(h * k), 0, 0, w, h, .8).split(",")[1]; });
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 60000);
+  try {
+    let r; try { r = await fetch(D.settings.scanUrl, {method:"POST", headers:{"content-type":"application/json", "x-staff-code":D.settings.scanCode}, body:JSON.stringify({images:[data]}), signal:ac.signal}); } catch(e){ throw new Error("net"); }
+    const v = await r.json().catch(() => ({})); if (!r.ok) throw new Error(v.error || "failed"); return v;
+  } finally { clearTimeout(t); }
+}
+
+/* ---------- 記録する・直す ---------- */
+let lastPlace = "";
+function edit(old, preset){
+  const d = old ? {...old} : {id:uid(), name:"", pref:0, brewery:"", day:today(), cups:1, place:lastPlace, memo:"", rate:0, at:Date.now(), ph:false, ...preset};
+  let photo = old && photos[old.id] || "", auto = {pref:0, brewery:""}, busy = 0;
+  sheet(`<h2>${old ? "記録を直す" : "飲んだお酒を記録"}</h2>
+    <label class="shot" for="fP" id="fPB"></label><input type="file" id="fP" accept="image/*" hidden>
+    <p class="small muted" id="fS" role="status" style="margin:6px 0 0"></p>
+    <div class="field"><label for="fN">お酒の名前</label><input id="fN" value="${esc(d.name)}" placeholder="例：獺祭 純米大吟醸45" autocomplete="off"></div>
+    <div class="sug" id="fSug" hidden></div>
+    <p class="small muted" style="margin:4px 0 0">多くの銘柄は、産地と蔵元が自動で入ります。<a href="https://sakenowa.com" target="_blank" rel="noopener" style="color:inherit">さけのわデータを利用しています</a></p>
+    <div class="two"><div class="field"><label for="fPr">産地</label><select id="fPr"><option value="0">わからない</option>${PREFS.map((p, i) => i ? `<option value="${i}">${prefFull(i)}</option>` : "").join("")}</select></div>
+      <div class="field"><label for="fB">蔵元</label><input id="fB" value="${esc(d.brewery)}" autocomplete="off"></div></div>
+    <div class="two"><div class="field"><label for="fD">飲んだ日</label><input id="fD" type="date" value="${d.day}" max="${today() > d.day ? today() : d.day}"></div>
+      <div class="field"><label for="fL">飲んだ所</label><input id="fL" value="${esc(d.place)}" placeholder="お店の名前・家など"></div></div>
+    <div class="field"><label>何杯</label><div class="step"><button class="btn" type="button" data-c="-1" aria-label="減らす">−</button><b class="num" id="fC"></b><button class="btn" type="button" data-c="1" aria-label="増やす">＋</button></div></div>
+    <div class="field"><label>気に入り度</label><div class="stars">${[1,2,3,4,5].map(i => `<button type="button" data-r="${i}" aria-label="星${i}つ">★</button>`).join("")}</div></div>
+    <div class="field"><label for="fM">ひとこと</label><textarea id="fM" rows="2" placeholder="例：辛口ですっきり">${esc(d.memo)}</textarea></div>
+    <div class="acts">${old ? `<button class="btn danger" data-del>消す</button>` : ""}<button class="btn" data-x>やめる</button><button class="btn pri" data-ok>保存</button></div>`, el => {
+    const N = $("#fN", el), P = $("#fPr", el), B = $("#fB", el), S = $("#fS", el), ok = $("[data-ok]", el);
+    P.value = String(d.pref);
+    const showPhoto = () => { $("#fPB", el).innerHTML = photo ? `<img src="${esc(photo)}" alt="ラベルの写真"><span class="small muted">押すと撮り直せます</span>` : `<span>ラベルを撮る・写真を選ぶ</span><span class="small muted">写真なしでも記録できます</span>`; };
+    const paint = () => { $("#fC", el).textContent = d.cups + "杯"; $$("[data-r]", el).forEach(b => b.classList.toggle("on", +b.dataset.r <= d.rate)); };
+    /* 手で入れた産地と蔵元は上書きしない */
+    const put = (p, b) => { if (+P.value === 0 || +P.value === auto.pref) P.value = String(auto.pref = p); if (!B.value || B.value === auto.brewery) B.value = auto.brewery = b; };
+    const guess = () => {
+      const {hit, more} = suggest(N.value), s = sureOrigin(N.value); if (s) put(s[2], s[1]); else put(0, "");
+      const same = hit.length && !s ? hit.filter(b => b[3] === hit[0][3]) : [], l = [...same, ...more].slice(0, 6), box = $("#fSug", el);
+      box.hidden = !l.length; box.innerHTML = l.map((b, i) => `<button type="button" data-i="${i}">${esc(b[0])}<small>${esc([prefFull(b[2]), b[1]].filter(Boolean).join("・"))}</small></button>`).join("");
+      $$("button", box).forEach(x => x.onclick = () => { const b = l[+x.dataset.i]; if (!same.includes(b)) N.value = b[0]; put(b[2], b[1]); box.hidden = true; });
+    };
+    showPhoto(); paint(); N.oninput = guess;
+    $("#fP", el).onchange = async e => {
+      const f = e.target.files[0]; e.target.value = ""; if (!f) return; const my = ++busy; ok.disabled = true; S.style.color = ""; S.textContent = "";
+      try { const p = await shrink(f); if (my === busy) { photo = p; showPhoto(); } } catch(x){ S.style.color = "var(--warn)"; S.textContent = "この写真は読み込めません。撮り直してください"; }
+      ok.disabled = false; if (!photo) return;
+      if (!scanReady()) { if (!N.value) S.textContent = "ラベルを見ながら、お酒の名前を入れてください。"; return; }
+      S.textContent = "ラベルを読み取っています…（10秒ほどかかることがあります）";
+      try {
+        const v = await scan(f); if (my !== busy || !el.isConnected) return;
+        if (!v.name) { S.textContent = "ラベルを読めませんでした。近づけて撮り直すか、名前を入れてください"; return; }
+        if (!N.value) { N.value = v.name; guess(); $("#fSug", el).hidden = true; } if (v.pref) put(v.pref, v.brewery || B.value);
+        S.textContent = (v.unsure || []).length ? "読み取りました。自信のない所があるので、名前と産地を確かめてください" : "読み取りました。合っているか確かめてください";
+      } catch(x){ if (my === busy && el.isConnected) { S.style.color = "var(--warn)"; S.textContent = `${SCAN_ERR[x.message] || "読み取れませんでした"}。名前を手で入れてください`; } }
+    };
+    $$("[data-c]", el).forEach(b => b.onclick = () => { d.cups = Math.min(99, Math.max(1, d.cups + +b.dataset.c)); paint(); });
+    $$("[data-r]", el).forEach(b => b.onclick = () => { d.rate = d.rate === +b.dataset.r ? 0 : +b.dataset.r; paint(); });
+    if (old) $("[data-del]", el).onclick = () => sheet(`<h2>この記録を消しますか？</h2><p>${esc(old.name)}（${dateLabel(old.day)}）の記録と写真を消します。元に戻せません。</p><div class="acts"><button class="btn" data-x>やめる</button><button class="btn danger" data-ok>消す</button></div>`, e2 => {
+      $("[data-ok]", e2).onclick = () => { D.drinks = D.drinks.filter(x => x.id !== old.id); save(); delete photos[old.id]; photoTx(s => s.delete(old.id)).catch(e => console.error(e)); close(); draw(); toast("消しました"); }; });
+    ok.onclick = async () => {
+      const name = N.value.trim(); if (!name) { toast("お酒の名前を入れてください"); N.focus(); return; }
+      ok.disabled = true; busy++;
+      const before = cardsOf(), had = fillOf(before), known = before.some(c => c.key === norm(name));
+      Object.assign(d, {name, pref:+P.value, brewery:B.value.trim(), day:$("#fD", el).value || today(), place:$("#fL", el).value.trim(), memo:$("#fM", el).value.trim()});
+      if (photo && photo !== photos[d.id]) {
+        try { await photoTx(s => s.put(photo, d.id)); photos[d.id] = photo; d.ph = true; }
+        catch(e){ console.error(e); ok.disabled = false; toast("写真を保存できませんでした。スマホの空き容量を確かめてください"); return; }
+      }
+      const prev = D.drinks, rec = tidyDrink(d); D.drinks = old ? prev.map(x => x.id === old.id ? rec : x) : [...prev, rec];
+      if (!save()) { D.drinks = prev; ok.disabled = false; return; }
+      if (!old) lastPlace = rec.place;
+      close(); const now = cardsOf(), fill = fillOf(now);
+      if (rec.pref && !had[rec.pref]) { tab = "map"; sel = rec.pref; draw(); win(rec, Object.keys(fill).length); }
+      else { draw(); toast(old ? "直しました" : known ? "記録しました" : "新しいお酒カードが増えました"); }
+      window.scrollTo(0, 0);
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    };
+  }, true);
+}
+function win(d, n){
+  sheet(`<div class="win"><div class="bigp">${prefShape(d.pref)}</div><h2>${esc(prefFull(d.pref))}を制覇！</h2><p>${esc(d.name)}で、日本地図の${n}か所目が塗れました。${n >= 47 ? "全国制覇です！" : `あと${47 - n}か所です。`}</p><div class="acts"><button class="btn pri" data-x>地図を見る</button></div></div>`);
+}
+
+/* ---------- 設定 ---------- */
+const appUrl = () => new URL("./", location.href.split(/[?#]/)[0]).href;
+function drawSet(){
+  $("#page").innerHTML = `<h1>設定</h1>
+    <div class="field"><label for="sN">呼び名（地図とカードに出ます）</label><input id="sN" maxlength="20" value="${esc(D.name)}" placeholder="例：ゆう"></div>
+    <h3>友だちに教える</h3><p class="small muted">友だちは自分のスマホで、自分の地図を作れます。あなたの記録は渡りません。</p><button class="btn pri" id="sQ">QRを見せる</button>
+    <h3>記録の控え</h3><p class="small muted">記録と写真はこのスマホの中だけにあります。スマホを替える前や、ときどき、控えを保存してください。</p>
+    <div class="row"><button class="btn" id="sE">控えを保存</button><label class="btn" for="sI" style="display:inline-flex;align-items:center">控えから戻す</label><input type="file" id="sI" accept=".json,application/json" hidden></div>
+    <h3>AIのラベル読み取り</h3><p class="small muted">${scanReady() ? "使えます。ラベルを撮ると、名前と産地が入ります。" : "読み取りの準備ができたら、URLと合言葉を入れると使えます。入れなくても記録はできます。"}</p>
+    <div class="field"><label for="sU">読み取りのURL</label><input id="sU" type="url" value="${esc(D.settings.scanUrl)}" placeholder="https://….workers.dev" autocomplete="off"></div>
+    <div class="field"><label for="sC">読み取り用の合言葉</label><input id="sC" value="${esc(D.settings.scanCode)}" autocomplete="off" autocapitalize="characters"></div>
+    ${standalone() ? "" : `<h3>ホーム画面に入れる</h3>${howTo()}`}
+    <p class="small muted" style="margin-top:28px">20歳未満の飲酒は法律で禁止されています。お酒は適量を楽しみましょう。<br>銘柄の情報に<a href="https://sakenowa.com" target="_blank" rel="noopener" style="color:inherit">さけのわデータを利用しています</a>。</p>`;
+  $("#sN").onchange = e => { D.name = e.target.value.trim(); save(); toast("保存しました"); };
+  const sc = () => { const u = $("#sU").value.trim(), c = $("#sC").value.trim(); if (u && !/^https:\/\//.test(u)) { toast("URLは https:// から始まるものを入れてください"); return; } D.settings = {scanUrl:u, scanCode:c}; if (save()) toast("保存しました"); };
+  $("#sU").onchange = sc; $("#sC").onchange = sc;
+  $("#sQ").onclick = showQr; $("#sE").onclick = backup; $("#sI").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) restore(f); };
+}
+async function showQr(){
+  try { if (!window.qrcode) await loadScript("../qrcode.js"); } catch(e){ toast("電波のある所で開き直してください"); return; }
+  const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make();
+  sheet(`<h2>友だちのスマホで読み取る</h2><div class="qrbox" style="background:#fff;padding:16px;border-radius:12px;max-width:280px;margin:0 auto">${q.createSvgTag({cellSize:4, margin:0, scalable:true})}</div><p class="small muted" style="text-align:center">スマホのカメラで読み取ると、ほろめぐりが開きます。</p><div class="acts"><button class="btn" data-link>リンクを送る</button><button class="btn pri" data-x>閉じる</button></div>`, el => {
+    $("[data-link]", el).onclick = async () => { try { if (navigator.share) await navigator.share({title:"ほろめぐり", url:appUrl()}); else { await navigator.clipboard.writeText(appUrl()); toast("リンクをコピーしました"); } } catch(e){ if (e.name !== "AbortError") toast("送れませんでした"); } };
+  });
+}
+async function backup(){
+  const ph = {}; for (const d of D.drinks) if (photos[d.id]) ph[d.id] = photos[d.id];
+  const name = `ほろめぐり_${today()}.json`, file = new File([JSON.stringify({app:"horo", v:1, name:D.name, drinks:D.drinks, photos:ph})], name, {type:"application/json"});
+  try { if (isIOS && navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file]}); return; } } catch(e){ if (e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+async function restore(f){
+  let o; try { o = JSON.parse(await f.text()); if (o.app !== "horo" || !Array.isArray(o.drinks)) throw 0; } catch(e){ toast("ほろめぐりの控えではないようです"); return; }
+  const have = new Set(D.drinks.map(d => d.id)), add = tidy(o).drinks.filter(d => !have.has(d.id)), ph = add.filter(d => o.photos && typeof o.photos[d.id] === "string" && IMG.test(o.photos[d.id]));
+  sheet(`<h2>控えから戻しますか？</h2><p>控えにある${o.drinks.length}件のうち、このスマホにない${add.length}件を足します。今ある記録は消えません。</p><div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok ${add.length ? "" : "disabled"}>戻す</button></div>`, el => {
+    $("[data-ok]", el).onclick = async () => {
+      try { await photoTx(s => ph.forEach(d => s.put(o.photos[d.id], d.id))); } catch(e){ toast("写真を保存できませんでした"); return; }
+      ph.forEach(d => { photos[d.id] = o.photos[d.id]; }); const prev = D.drinks; D.drinks = [...prev, ...add]; if (!D.name) D.name = tidy(o).name;
+      if (!save()) { D.drinks = prev; return; } close(); tab = "map"; draw(); toast(`${add.length}件を戻しました`);
+    };
+  });
+}
+
+/* ---------- はじめて開いたとき ---------- */
+let ask = null; window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); ask = e; const b = $("#inst"); if (b) b.hidden = false; });
+document.addEventListener("click", async e => { if (e.target.id !== "inst" || !ask) return; const a = ask; ask = null; e.target.hidden = true; a.prompt(); });
+function howTo(){
+  return isIOS ? `<ol class="steps"><li>Safariの共有ボタン（四角から矢印が出ている印）を押します。見当たらなければ「…」の中にあります。</li><li>「ホーム画面に追加」を押します。</li><li>ホーム画面にできた「ほろめぐり」から開きます。</li></ol>`
+    : `<button class="btn" id="inst" ${ask ? "" : "hidden"}>ホーム画面に入れる</button><p class="small muted">ボタンが出ないときは、ブラウザのメニューから「ホーム画面に追加」を押してください。</p>`;
+}
+function welcome(){
+  $("#nav").hidden = true;
+  $("#page").innerHTML = `<h1>ほろめぐり</h1><p>飲んだ日本酒のラベルを撮って残すと、そのお酒の産地が日本地図に塗られていきます。</p>
+    <div class="mapwrap">${jpMapSvg({2:1, 5:2, 15:3, 20:1, 29:2, 35:3, 41:1})}</div>
+    ${standalone() ? "" : `<h3>先にホーム画面へ入れてください</h3>${howTo()}${isIOS ? `<p class="small" style="color:var(--warn)">iPhoneでは、Safariで付けた記録はホーム画面のアプリに引き継がれません。先に追加してから始めてください。</p>` : ""}`}
+    <div class="field"><label for="wN">呼び名（なくても大丈夫です）</label><input id="wN" maxlength="20" placeholder="例：ゆう"></div>
+    <div class="acts" style="margin-top:16px"><button class="btn ${isIOS && !standalone() ? "" : "pri"}" id="wGo" style="width:100%">${isIOS && !standalone() ? "このままSafariで使う" : "20歳以上です。はじめる"}</button></div>
+    <p class="small muted">20歳未満の方は使えません。記録と写真は、このスマホの中だけに保存されます。</p>`;
+  $("#wGo").onclick = () => { D.name = $("#wN").value.trim(); D.started = true; if (save()) { draw(); window.scrollTo(0, 0); } };
+}
+$$("#nav [data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; sel = null; draw(); window.scrollTo(0, 0); });
+$("#add").onclick = () => edit();
+document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+/* 別のタブで記録が増えたら読み直す */
+window.addEventListener("storage", e => { if (e.key === KEY && e.newValue) { try { D = tidy(JSON.parse(e.newValue)); } catch(x){ return; } loadPhotos().catch(() => {}).then(() => { if (!$("#sheetRoot").innerHTML) draw(); }); } });
+draw();
+loadPhotos().then(draw, e => { console.error(e); if (D.started) toast("写真を読み込めませんでした"); });
+loadBrands().catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body></html>

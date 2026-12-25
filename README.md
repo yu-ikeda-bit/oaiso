@@ -15,8 +15,16 @@
 - データは使っている端末の中に保存されます。「共有」を始めたときの全データと、専用QRを作ったお客さんの地図とカードは Firebase にも置かれます
 - 見本モード（`demo.html`）：お店で説明するときに使います。架空のお客さんと売上が入っていて、保存先が別なので本番のデータは変わりません。「最初に戻す」で元に戻ります
 
+## お客さん用のほろめぐり（`horo/`）
+
+お客さんが自分でラベルを撮って、どこで飲んだお酒でも残せるアプリです。産地で日本地図が塗られ、お酒カードがたまります。お店のアプリとはまだつながっていません。
+
+- 記録と写真は、そのスマホの中だけに保存します（localStorage の `horo-data-v1` と IndexedDB の `horo-photos`）。設定から控えのファイルを保存・復元できます
+- 銘柄から産地と蔵元を入れるために [さけのわデータ](https://muro.sakenowa.com/sakenowa-data/) を `horo/brands.json`（名前・蔵元・県番号、人気順）にして使っています。画面の帰属表示は消さないでください
+- `worker/label-scan.js` のURLと合言葉を設定に入れると、ラベルの読み取りも使えます
+
 ## 開発
 
-`src/app.html` を編集してから `python3 build.py` を実行すると `index.html`、見本用の `demo.html`、お客さん用の `card.html`（`src/card.html` に共用部分を差し込んだもの）が作られます。
+`src/app.html` を編集してから `python3 build.py` を実行すると `index.html`、見本用の `demo.html`、専用QRの `card.html`（`src/card.html` に共用部分を差し込んだもの）、お客さん用の `horo/index.html`（`src/horo.html` に同じ部分を差し込んだもの）が作られます。
 
 `qrcode.js` は [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4（MIT）です。

@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="飲んだ日本酒を記録して、日本地図を塗りつぶすアプリ">
+<meta name="theme-color" content="#24466e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ほろめぐり">
+<title>ほろめぐり</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+/* Layout: 片手で操作する店の道具。上に卓の状況、下にタブ、右下に大きなマイク。 */
+:root{
+  --bg:#f1f4f1; --surface:#ffffff; --sunk:#e6ebe7; --ink:#1b2321; --muted:#5b6864; --line:#d5ddd8;
+  --ai:#24466e; --ai-ink:#ffffff; --sugi:#5d7230; --sugi-soft:#e7edd8;
+  --warn:#a85213; --warn-soft:#fbeadb; --danger:#b3261e; --ok:#2b7a4b;
+  --f-disp:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif;
+  --r:12px; --nav-h:64px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111715; --surface:#1a2220; --sunk:#232d2a; --ink:#e5ebe8; --muted:#9aa8a3; --line:#2e3a37;
+  --ai:#8db0dc; --ai-ink:#0e1a28; --sugi:#a9bf6c; --sugi-soft:#2a3320;
+  --warn:#eb9a5c; --warn-soft:#3a2716; --danger:#f08b84; --ok:#7cc89b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111715; --surface:#1a2220; --sunk:#232d2a; --ink:#e5ebe8; --muted:#9aa8a3; --line:#2e3a37;
+  --ai:#8db0dc; --ai-ink:#0e1a28; --sugi:#a9bf6c; --sugi-soft:#2a3320;
+  --warn:#eb9a5c; --warn-soft:#3a2716; --danger:#f08b84; --ok:#7cc89b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ai);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line);
+  padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;align-items:center;gap:12px}
+.brand{font-family:var(--f-disp);font-size:20px;letter-spacing:.06em;white-space:nowrap}
+.sync{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--sugi-soft);color:var(--sugi);white-space:nowrap}
+.sync[data-st="offline"],.sync[data-st="error"]{background:var(--warn-soft);color:var(--warn)}
+.top .today{margin-left:auto;text-align:right;line-height:1.2;font-size:12px;color:var(--muted)}
+.top .today b{display:block;font-size:17px;color:var(--ink)}
+main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:16px calc(var(--nav-h) + 110px + env(safe-area-inset-bottom,0px));max-width:980px;margin:0 auto}
+h2{font-family:var(--f-disp);font-size:22px;margin:0;text-wrap:balance}
+h3{font-size:13px;letter-spacing:.08em;color:var(--muted);margin:22px 0 8px;font-weight:700}
+.banner{background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn);border-radius:var(--r);padding:10px 12px;margin-bottom:12px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.banner button{margin-left:auto}
+/* buttons */
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:700}
+.btn.pri{background:var(--ai);color:var(--ai-ink);border-color:var(--ai)}
+.btn.sugi{background:var(--sugi);color:var(--surface);border-color:var(--sugi)}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--danger);border-color:var(--danger);background:transparent}
+.btn.sm{min-height:34px;padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.45}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+/* tables grid */
+.tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tcard{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:12px;text-align:left;min-height:104px;display:flex;flex-direction:column;gap:4px}
+.tcard .tn{font-family:var(--f-disp);font-size:22px;line-height:1.1}
+.tcard.empty{background:transparent;border-style:dashed;color:var(--muted)}
+.tcard.busy{border-color:var(--ai);box-shadow:inset 4px 0 0 var(--ai)}
+.tcard .amt{font-size:18px;font-weight:700}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--sunk);color:var(--muted)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.sugi{background:var(--sugi-soft);color:var(--sugi)}
+/* ticket */
+.tk-head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.tk-head .tn{font-family:var(--f-disp);font-size:30px;line-height:1}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.stepper button{border:0;background:transparent;width:40px;height:40px;font-size:20px;font-weight:700}
+.stepper span{min-width:2.4em;text-align:center;font-weight:700}
+.custbox{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:10px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.custbox .grow{font-size:13px}
+.lines{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.line{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.line:first-child{border-top:0}
+.line .nm{flex:1;min-width:0}
+.line .nm small{color:var(--muted);margin-left:4px}
+.line .sub{width:6.5em;text-align:right;font-weight:700}
+.line.new{animation:flash 1.2s ease-out}
+@keyframes flash{from{background:var(--sugi-soft)}to{background:transparent}}
+.empty-note{padding:18px 12px;color:var(--muted);text-align:center;font-size:13px}
+.tk-total{display:flex;align-items:center;gap:12px;margin:12px 0;flex-wrap:wrap}
+.tk-total .sum{font-family:var(--f-disp);font-size:30px}
+.cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-top:6px}
+.cats button{flex:none;border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px}
+.cats button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}
+.quick button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px;text-align:left;min-height:58px;font-weight:700;line-height:1.3}
+.quick button small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+/* nav + mic */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);
+  display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom,0px);
+  padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+nav.tabs button{border:0;background:transparent;height:var(--nav-h);font-size:12px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button[aria-current="page"]{color:var(--ai)}
+.mic{position:fixed;z-index:7;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(var(--nav-h) + 16px + env(safe-area-inset-bottom,0px));
+  width:84px;height:84px;border-radius:50%;border:0;background:var(--ai);color:var(--ai-ink);box-shadow:0 6px 18px rgba(0,0,0,.25);display:grid;place-items:center}
+.mic svg{width:38px;height:38px}
+.mic.on{background:var(--danger);color:#fff;animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(179,38,30,.45)}70%{box-shadow:0 0 0 18px rgba(179,38,30,0)}100%{box-shadow:0 0 0 0 rgba(179,38,30,0)}}
+.hf{position:fixed;z-index:7;right:calc(112px + env(safe-area-inset-right,0px));bottom:calc(var(--nav-h) + 30px + env(safe-area-inset-bottom,0px));
+  border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px}
+.hf[aria-pressed="true"]{background:var(--sugi);border-color:var(--sugi);color:var(--surface)}
+.live{position:fixed;z-index:7;left:calc(16px + env(safe-area-inset-left,0px));right:calc(210px + env(safe-area-inset-right,0px));bottom:calc(var(--nav-h) + 22px + env(safe-area-inset-bottom,0px));
+  background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;font-size:14px;min-height:40px}
+@media (max-width:520px){.live{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(var(--nav-h) + 112px + env(safe-area-inset-bottom,0px))}}
+/* sheet */
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(10,14,13,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;
+  padding-block:18px calc(18px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.sheet h2{margin-bottom:12px}
+.sheet .acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.sheet .acts .btn{flex:1}
+.field{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.field label{font-size:12px;font-weight:700;color:var(--muted)}
+.field label:has(input[type=checkbox]){display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink);font-weight:400}
+.field input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--ai)}
+.field input:not([type=checkbox]),.field select,.field textarea{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pad button{height:56px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:20px;font-weight:700}
+.countdown{height:4px;background:var(--sunk);border-radius:2px;overflow:hidden;margin-top:12px}
+.countdown i{display:block;height:100%;background:var(--sugi);width:100%;transform-origin:left}
+.raw{font-size:13px;color:var(--muted);background:var(--bg);border-radius:8px;padding:6px 10px;margin-bottom:10px}
+.pv{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.pv select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px;min-height:40px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;padding:10px 4px;font-weight:700;min-height:44px}
+.seg button[aria-pressed="true"]{background:var(--ai);color:var(--ai-ink)}
+.bill{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:15px}
+.bill .big{font-family:var(--f-disp);font-size:30px}
+/* reports */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.kpi span{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.04em}
+.kpi b{display:block;font-size:22px}
+.kpi.main{background:var(--ai);color:var(--ai-ink);border-color:var(--ai)}
+.kpi.main span{color:inherit;opacity:.85}
+.kpi.main b{font-family:var(--f-disp);font-size:28px}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 12px;text-align:left;border-top:1px solid var(--line);white-space:nowrap}
+thead th{border-top:0;font-size:12px;color:var(--muted);background:var(--sunk)}
+td.r,th.r{text-align:right}
+tr.click{cursor:pointer}
+.bars{display:flex;align-items:flex-end;gap:4px;height:120px;padding:10px 8px 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.bars .b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px;min-width:0}
+.bars .b i{display:block;width:100%;max-width:26px;background:var(--sugi);border-radius:3px 3px 0 0;min-height:1px}
+.bars .b.sel i{background:var(--ai)}
+.bars .b small{font-size:10px;color:var(--muted)}
+.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.list > button{display:flex;gap:10px;align-items:center;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;padding:12px;min-height:56px}
+.list > button:first-child{border-top:0}
+.toast{position:fixed;z-index:30;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 64px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:700;font-size:14px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 32px)}
+.toast button{white-space:nowrap;flex:none;border:0;background:transparent;color:var(--sugi-soft);font-weight:700;text-decoration:underline}
+/* ほろめぐり */
+.jpmap{width:100%;height:auto;display:block}
+.jpmap path{fill:var(--sunk);stroke:var(--surface);stroke-width:1.2;stroke-linejoin:round;transition:fill .3s}
+.jpmap path.on1{fill:#93ad4f}.jpmap path.on2{fill:#768f3a}.jpmap path.on3{fill:var(--sugi)}
+:root[data-theme="dark"] .jpmap path.on1{fill:#4d5f2a}
+.jpmap path.sel{stroke:var(--ai);stroke-width:4}
+.jpmap .inset{fill:none;stroke:var(--line);stroke-dasharray:5 5}
+.mapwrap{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:6px;margin-top:12px}
+.mapwrap .jpmap path{cursor:pointer}
+.sake-teaser{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:8px 12px}
+.sake-teaser .mini{width:96px;flex:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.scard{position:relative;aspect-ratio:5/7;border-radius:10px;border:2px solid var(--line);background:var(--surface);padding:8px 6px 6px;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;font:inherit;color:inherit}
+.scard .sc-no{position:absolute;left:6px;top:4px;font-size:10px;color:var(--muted);font-weight:700}
+.scard .sc-rank{position:absolute;right:5px;top:4px;font-size:9px;font-weight:700;padding:1px 5px;border-radius:999px;background:var(--sunk);color:var(--muted)}
+.scard .sc-shape{flex:1;width:100%;display:grid;place-items:center;padding:14px 6px 2px;min-height:0}
+.scard .sc-shape svg,.bigcard .bc-shape svg{width:100%;height:100%;max-height:100%}
+.scard .sc-shape path{fill:var(--sugi)}
+.scard .sc-pref{font-size:10px;color:var(--muted);font-weight:700}
+.scard .sc-name{font-family:var(--f-disp);font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.scard .sc-meta{font-size:11px;color:var(--muted)}
+.scard.r2{border-color:#9aa6b2;background:linear-gradient(160deg,var(--surface) 55%,color-mix(in srgb,#9aa6b2 35%,var(--surface)))}
+.scard.r2 .sc-rank{background:#9aa6b2;color:#fff}
+.scard.r3{border-color:#c49a2c;background:linear-gradient(160deg,var(--surface) 45%,color-mix(in srgb,#e0b84a 40%,var(--surface)))}
+.scard.r3 .sc-rank{background:#c49a2c;color:#fff}
+.scard.r3 .sc-shape path{fill:#b8861b}
+.scard.locked{border-style:dashed;background:transparent}
+.scard.locked .sc-shape path{fill:var(--sunk)}
+.scard.locked .sc-name{color:var(--muted)}
+.bigcard{max-width:300px;margin:0 auto;aspect-ratio:5/7.4;border-radius:18px;border:3px solid var(--line);padding:14px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.15)}
+.bigcard .bc-top{display:flex;justify-content:space-between;width:100%;font-size:12px;font-weight:700;color:var(--muted)}
+.bigcard .sc-rank{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--sunk)}
+.bigcard .bc-shape{flex:1;width:70%;min-height:0;display:grid;place-items:center;padding:8px 0}
+.bigcard .bc-shape path{fill:var(--sugi)}
+.bigcard .bc-name{font-family:var(--f-disp);font-size:24px;line-height:1.25;text-wrap:balance}
+.bigcard .bc-sub{font-size:13px;color:var(--muted);margin-top:2px}
+.bigcard .bc-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;width:100%;margin:12px 0 8px;font-size:12px}
+.bigcard .bc-stats div{background:var(--bg);border-radius:8px;padding:4px 6px}
+.bigcard .bc-stats dt{color:var(--muted);font-size:10px}
+.bigcard .bc-stats dd{margin:0;font-weight:700}
+.bigcard .bc-owner{font-size:11px;color:var(--muted)}
+.bigcard.r2{border-color:#9aa6b2;background:linear-gradient(160deg,var(--surface) 55%,color-mix(in srgb,#9aa6b2 35%,var(--surface)))}
+.bigcard.r2 .sc-rank{background:#9aa6b2;color:#fff}
+.bigcard.r3{border-color:#c49a2c;background:linear-gradient(160deg,var(--surface) 40%,color-mix(in srgb,#e0b84a 40%,var(--surface)))}
+.bigcard.r3 .sc-rank{background:#c49a2c;color:#fff}
+.bigcard.r3 .bc-shape path{fill:#b8861b}
+.kpi b small{font-size:14px;opacity:.8}
+.scard .sc-art{flex:1;width:100%;min-height:0;padding:18px 2px 4px;display:flex;justify-content:center}
+.bigcard .bc-art{flex:1;width:100%;min-height:0;padding:6px 0 10px;display:flex;justify-content:center}
+.label{height:100%;aspect-ratio:5/7;max-width:100%;border-radius:6px;overflow:hidden;position:relative;flex:none}
+.label.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.label.gen{background:#f5efe0 radial-gradient(circle at 30% 20%,rgba(255,255,255,.7),transparent 60%);color:#1d1a16;border:1px solid #d8ccb0;
+  box-shadow:inset 0 0 0 3px #f5efe0,inset 0 0 0 4px var(--tone);display:flex;flex-direction:row-reverse;align-items:center;justify-content:center;gap:2px;padding:10% 6% 18%;container-type:size}
+.label.gen .lb-wm{position:absolute;inset:18% 12%;opacity:.09;display:grid;place-items:center}
+.label.gen .lb-wm svg{width:100%;height:100%}
+.label.gen .lb-wm path{fill:var(--tone)}
+.label.gen .lb-brand{writing-mode:vertical-rl;font-family:var(--f-disp);font-weight:700;font-size:calc(var(--fs) * min(52cqw, 27cqh));line-height:1;letter-spacing:.04em;position:relative;white-space:nowrap}
+.label.gen .lb-sub{writing-mode:vertical-rl;font-size:min(10cqw, 7cqh);line-height:1.1;color:#4b443a;position:relative;max-height:70cqh;overflow:hidden;text-orientation:mixed}
+.label.gen .lb-seal{position:absolute;left:7%;bottom:6%;background:#b3261e;color:#fff;font-family:var(--f-disp);font-size:min(9cqw, 6.5cqh);line-height:1.05;padding:2px 3px;border-radius:2px;writing-mode:vertical-rl}
+.label.gen .lb-brew{position:absolute;right:7%;bottom:5%;font-size:min(7cqw, 5cqh);color:#4b443a;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scan{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+.scan .btn{display:flex;align-items:center;justify-content:center}
+.field.unsure label::after{content:"・確かめてください";color:var(--warn)}
+.field.unsure input,.field.unsure select{border-color:var(--warn)}
+.who{display:grid;gap:6px}
+.drank{display:block;color:var(--sugi);font-weight:700}
+.sp-people{align-items:center;gap:6px}
+.sp-people .chip{font-size:14px;padding:4px 10px;display:inline-flex;align-items:center;min-height:36px}
+.sp-people .chip button{border:0;background:transparent;color:inherit;font-size:18px;width:36px;height:36px;margin:-4px -10px -4px 0}
+.sp-line{padding:10px 12px;border-top:1px solid var(--line)}
+.sp-line:first-child{border-top:0}
+.sp-who{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sp-who button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 14px;min-height:44px}
+.sp-who button[aria-pressed=true]{background:var(--sugi-soft);border-color:var(--sugi);color:var(--sugi);font-weight:700}
+.sp-who button[data-all]{border-style:dashed;color:var(--muted)}
+.who button{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;min-height:44px}
+.who button small{display:block;color:var(--muted);font-weight:400}
+.who button[aria-pressed=true]{border-color:var(--ai);box-shadow:inset 0 0 0 1px var(--ai);font-weight:700}
+.label.gen::before{content:"";position:absolute;left:0;right:0;top:0;height:6%;background:var(--tone)}
+.qrbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;width:min(280px,80vw);aspect-ratio:1;margin:14px auto;display:grid;place-items:center;color:#5b6864;text-align:center;font-size:14px}
+.qrbox svg{width:100%;height:100%;display:block}
+.lbl-prev{width:54px;height:76px;border:1px dashed var(--line);border-radius:6px;display:grid;place-items:center;overflow:hidden;background:var(--bg)}
+.lbl-prev img{width:100%;height:100%;object-fit:cover}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* お客さん用のほろめぐり */
+body{margin:0}[hidden]{display:none!important}img{max-width:100%}
+input,select,textarea{font-size:16px}
+.hpage{max-width:640px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(110px + env(safe-area-inset-bottom,0px))}
+.hpage h1{font-family:var(--f-disp);font-size:26px;margin:0 0 12px;text-wrap:balance}
+.hnav{position:fixed;inset:auto 0 0;z-index:8;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.hnav div{max-width:640px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:center;height:64px}
+.hnav button{border:0;background:transparent;height:64px;font-size:12px;font-weight:700;color:var(--muted)}
+.hnav button[aria-current="page"]{color:var(--ai);box-shadow:inset 0 3px var(--ai)}
+.hnav .add{justify-self:center;width:68px;height:68px;margin-top:-26px;border-radius:50%;background:var(--ai);color:var(--ai-ink);border:4px solid var(--bg);font-size:13px;line-height:1.15}
+.shot{display:grid;place-items:center;gap:6px;border:2px dashed var(--line);border-radius:14px;min-height:150px;padding:14px;text-align:center;font-weight:700;cursor:pointer;background:var(--bg)}
+.shot img{height:200px;border-radius:8px;display:block}
+.sug{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.sug button{border:0;border-top:1px solid var(--line);background:var(--surface);text-align:left;padding:10px 12px;min-height:44px}
+.sug button:first-child{border-top:0}
+.sug small{color:var(--muted);margin-left:8px}
+.stars{display:flex}
+.stars button{border:0;background:transparent;font-size:28px;line-height:1;width:44px;height:44px;color:var(--line)}
+.stars button.on{color:#c49a2c}
+.step{display:flex;align-items:center;gap:14px}
+.step button{width:48px;min-height:44px;padding:0;font-size:20px}
+.step b{font-size:20px;min-width:3em;text-align:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two .field{min-width:0}
+.rec{display:flex;gap:12px;align-items:center;width:100%}
+.rec .th{width:44px;height:60px;border-radius:6px;object-fit:cover;flex:none;background:var(--sunk);display:grid;place-items:center;font-size:12px;color:var(--muted)}
+.win{text-align:center}
+.win .bigp{width:150px;height:150px;margin:4px auto 10px}
+.win .bigp svg{width:100%;height:100%}.win .bigp path{fill:var(--sugi)}
+.win h2{font-size:28px}
+.steps{padding-left:1.4em;margin:8px 0}.steps li{margin:6px 0}
+.qrbox svg{width:100%;height:auto;display:block}
+</style>
+</head><body>
+<main class="hpage" id="page"></main>
+<nav class="hnav" id="nav" hidden><div>
+  <button data-tab="map">地図</button><button data-tab="cards">お酒カード</button>
+  <button class="add" id="add">飲んだ<br>＋</button>
+  <button data-tab="list">記録</button><button data-tab="set">設定</button></div></nav>
+<div id="sheetRoot"></div><div id="toastRoot" role="status"></div>
+<script>
+(function(){
+"use strict";
+/* LINE の中で開くと記録が別の場所に残ってしまうので、普段のブラウザで開き直す */
+if (/ Line\//i.test(navigator.userAgent) && !/openExternalBrowser/.test(location.search)) { location.replace(location.pathname + "?openExternalBrowser=1" + location.hash); return; }
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KANA_NUM = [["ココノツ","9ツ"],["ヒトツ","1ツ"],["フタツ","2ツ"],["ミッツ","3ツ"],["ヨッツ","4ツ"],["イツツ","5ツ"],["ムッツ","6ツ"],["ナナツ","7ツ"],["ヤッツ","8ツ"],
+  ["イッパイ","1杯"],["ニハイ","2杯"],["サンバイ","3杯"],["イッポン","1本"],["ハンゴウ","半合"],["イチゴウ","1合"],["ニゴウ","2合"],["サンゴウ","3合"],["ヒトリ","1人"],["フタリ","2人"]];
+const KD = {"〇":0,"零":0,"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
+function kanjiToNum(k){
+  const dig = s => s.split("").map(c => KD[c]).join("");
+  const parts = k.split("十");
+  if (parts.length === 1) return dig(k);
+  if (parts.length > 2) return k;
+  return String((parts[0] ? +dig(parts[0]) : 1) * 10 + (parts[1] ? +dig(parts[1]) : 0));
+}
+function norm(s){
+  s = String(s || "").normalize("NFKC").toLowerCase();
+  s = s.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+  s = s.replace(/[\s、。,.・!?「」『』()（）]/g, "");
+  for (const [k, v] of KANA_NUM) s = s.split(k).join(v);
+  s = s.replace(/号/g, "合");
+  s = s.replace(/[〇零一二三四五六七八九十]+/g, kanjiToNum);
+  return s;
+}
+const PREFS = [null,"北海道","青森","岩手","宮城","秋田","山形","福島","茨城","栃木","群馬","埼玉","千葉","東京","神奈川","新潟","富山","石川","福井","山梨","長野","岐阜","静岡","愛知","三重","滋賀","京都","大阪","兵庫","奈良","和歌山","鳥取","島根","岡山","広島","山口","徳島","香川","愛媛","高知","福岡","佐賀","長崎","熊本","大分","宮崎","鹿児島","沖縄"];
+const prefFull = n => n ? PREFS[n] + (n === 1 ? "" : n === 13 ? "都" : (n === 26 || n === 27) ? "府" : "県") : "";
+/* 銘柄 → [都道府県番号, 蔵元]。メニューの名前・呼び方に銘柄が入っていれば産地を自動で入れる */
+const SAKE_DB = {
+  "国士無双":[1,"高砂酒造"],"二世古":[1,"二世古酒造"],"上川大雪":[1,"上川大雪酒造"],
+  "田酒":[2,"西田酒造店"],"豊盃":[2,"三浦酒造"],"陸奥八仙":[2,"八戸酒造"],
+  "南部美人":[3,"南部美人"],"あさ開":[3,"あさ開"],
+  "浦霞":[4,"佐浦"],"伯楽星":[4,"新澤醸造店"],"一ノ蔵":[4,"一ノ蔵"],"乾坤一":[4,"大沼酒造店"],
+  "新政":[5,"新政酒造"],"雪の茅舎":[5,"齋彌酒造店"],"一白水成":[5,"福禄寿酒造"],"高清水":[5,"秋田酒類製造"],
+  "十四代":[6,"高木酒造"],"出羽桜":[6,"出羽桜酒造"],"上喜元":[6,"酒田酒造"],"くどき上手":[6,"亀の井酒造"],
+  "飛露喜":[7,"廣木酒造本店"],"写楽":[7,"宮泉銘醸"],"写樂":[7,"宮泉銘醸"],"会津娘":[7,"高橋庄作酒造店"],"大七":[7,"大七酒造"],
+  "来福":[8,"来福酒造"],"郷乃誉":[8,"須藤本家"],
+  "仙禽":[9,"せんきん"],"鳳凰美田":[9,"小林酒造"],"四季桜":[9,"宇都宮酒造"],
+  "水芭蕉":[10,"永井酒造"],"谷川岳":[10,"永井酒造"],
+  "神亀":[11,"神亀酒造"],"天覧山":[11,"五十嵐酒造"],
+  "甲子":[12,"飯沼本家"],
+  "澤乃井":[13,"小澤酒造"],"屋守":[13,"豊島屋酒造"],
+  "いづみ橋":[14,"泉橋酒造"],
+  "久保田":[15,"朝日酒造"],"八海山":[15,"八海醸造"],"越乃寒梅":[15,"石本酒造"],"〆張鶴":[15,"宮尾酒造"],"菊水":[15,"菊水酒造"],"鶴齢":[15,"青木酒造"],
+  "満寿泉":[16,"桝田酒造店"],"勝駒":[16,"清都酒造場"],
+  "菊姫":[17,"菊姫"],"天狗舞":[17,"車多酒造"],"手取川":[17,"吉田酒造店"],
+  "黒龍":[18,"黒龍酒造"],"黒竜":[18,"黒龍酒造"],"九頭龍":[18,"黒龍酒造"],"梵":[18,"加藤吉平商店"],
+  "七賢":[19,"山梨銘醸"],
+  "真澄":[20,"宮坂醸造"],"水尾":[20,"田中屋酒造店"],
+  "三千盛":[21,"三千盛"],"醴泉":[21,"玉泉堂酒造"],
+  "磯自慢":[22,"磯自慢酒造"],"開運":[22,"土井酒造場"],"正雪":[22,"神沢川酒造場"],
+  "九平次":[23,"萬乗醸造"],"義侠":[23,"山忠本家酒造"],
+  "而今":[24,"木屋正酒造"],
+  "松の司":[25,"松瀬酒造"],"七本鎗":[25,"冨田酒造"],
+  "月桂冠":[26,"月桂冠"],"玉乃光":[26,"玉乃光酒造"],
+  "秋鹿":[27,"秋鹿酒造"],"呉春":[27,"呉春"],
+  "白鶴":[28,"白鶴酒造"],"菊正宗":[28,"菊正宗酒造"],"剣菱":[28,"剣菱酒造"],"龍力":[28,"本田商店"],
+  "風の森":[29,"油長酒造"],"春鹿":[29,"今西清兵衛商店"],"花巴":[29,"美吉野醸造"],
+  "紀土":[30,"平和酒造"],"車坂":[30,"吉村秀雄商店"],
+  "鷹勇":[31,"大谷酒造"],"日置桜":[31,"山根酒造場"],
+  "王祿":[32,"王祿酒造"],"李白":[32,"李白酒造"],
+  "酒一筋":[33,"利守酒造"],"竹林":[33,"丸本酒造"],
+  "賀茂鶴":[34,"賀茂鶴酒造"],"雨後の月":[34,"相原酒造"],"宝剣":[34,"宝剣酒造"],
+  "獺祭":[35,"旭酒造"],"東洋美人":[35,"澄川酒造場"],"雁木":[35,"八百新酒造"],
+  "三芳菊":[36,"三芳菊酒造"],"芳水":[36,"芳水酒造"],
+  "悦凱陣":[37,"丸尾本店"],
+  "石鎚":[38,"石鎚酒造"],"梅錦":[38,"梅錦山川"],
+  "酔鯨":[39,"酔鯨酒造"],"司牡丹":[39,"司牡丹酒造"],"美丈夫":[39,"濵川商店"],
+  "田中六五":[40,"白糸酒造"],"庭のうぐいす":[40,"山口酒造場"],
+  "鍋島":[41,"富久千代酒造"],"東一":[41,"五町田酒造"],"天吹":[41,"天吹酒造"],
+  "六十餘洲":[42,"今里酒造"],
+  "香露":[43,"熊本県酒造研究所"],
+  "西の関":[44,"萱島酒造"],
+  "千徳":[45,"千徳酒造"],"黒霧島":[45,"霧島酒造"],"百年の孤独":[45,"黒木本店"],
+  "森伊蔵":[46,"森伊蔵酒造"],"魔王":[46,"白玉醸造"],"村尾":[46,"村尾酒造"],"伊佐美":[46,"甲斐商店"],
+  "久米仙":[47,"久米仙酒造"],"残波":[47,"比嘉酒造"],"菊之露":[47,"菊之露酒造"],"瑞泉":[47,"瑞泉酒造"]
+};
+const SAKE_KEYS = Object.keys(SAKE_DB).map(k => [norm(k), k]).sort((a, b) => b[0].length - a[0].length);
+const RANKS = [null, {label:"はじめて", cls:"r1"}, {label:"なじみ", cls:"r2"}, {label:"殿堂入り", cls:"r3"}];
+function jpMapSvg(fill, opts){
+  opts = opts || {};
+  const paths = JP_MAP.map((p, i) => i ? `<path d="${p[0]}" data-pref="${i}" class="${fill[i] ? "on" + Math.min(3, fill[i]) : ""}${opts.sel === i ? " sel" : ""}"><title>${prefFull(i)}</title></path>` : "").join("");
+  return `<svg class="jpmap" viewBox="80 5 860 780" role="img" aria-label="飲んだお酒の産地の日本地図"><rect x="85" y="40" width="145" height="132" rx="10" class="inset"/>${paths}</svg>`;
+}
+function prefShape(n){
+  const p = JP_MAP[n]; if (!p) return "";
+  const m = Math.max(p[3], p[4]) * 0.08;
+  return `<svg viewBox="${p[1] - m} ${p[2] - m} ${p[3] + 2 * m} ${p[4] + 2 * m}" aria-hidden="true"><path d="${p[0]}"/></svg>`;
+}
+/* ボトルのラベル：写真があれば写真、なければ和紙のラベル風に自動で描く */
+function brandSplit(name){
+  const n = String(name || "").trim();
+  for (const [nk, k] of SAKE_KEYS) if (norm(n).startsWith(nk) && n.startsWith(k)) return [k, n.slice(k.length).trim()];
+  const m = n.match(/^(\S+)\s+(.+)$/); return m ? [m[1], m[2]] : [n, ""];
+}
+const LABEL_TONES = ["#2f4a6b","#7a2e2a","#3f5a2c","#5b3f6b","#8a5a1c","#1f5a5a","#4a4a4a"];
+function labelArt(c, big){
+  const it = findItem(c.itemId);
+  if (it && it.label) return `<div class="label photo"><img src="${esc(it.label)}" alt="${esc(c.name)}のラベル"></div>`;
+  const [brand, sub] = brandSplit(c.name);
+  const tone = LABEL_TONES[(c.pref || 0) % LABEL_TONES.length];
+  const fs = brand.length <= 2 ? 1 : brand.length <= 3 ? .86 : brand.length <= 4 ? .72 : .58;
+  return `<div class="label gen${big ? " big" : ""}" style="--tone:${tone};--fs:${fs}"><div class="lb-wm">${prefShape(c.pref)}</div>
+    <div class="lb-brand">${esc(brand)}</div>${sub ? `<div class="lb-sub">${esc(sub)}</div>` : ""}
+    <div class="lb-seal">${esc(PREFS[c.pref] || "")}</div>${c.brewery ? `<div class="lb-brew">${esc(c.brewery)}</div>` : ""}</div>`;
+}
+function sakeCard(c, opts){
+  opts = opts || {};
+  if (opts.locked) return `<div class="scard locked" aria-label="まだ飲んでいないお酒"><div class="sc-shape">${prefShape(c.pref)}</div><div class="sc-pref">${esc(prefFull(c.pref))}</div><div class="sc-name">？？？</div></div>`;
+  const r = RANKS[c.rank];
+  return `<button class="scard ${r.cls}" data-card="${esc(c.key)}"><span class="sc-no num">No.${String(c.no).padStart(3, "0")}</span><span class="sc-rank">${r.label}</span>
+    <div class="sc-art">${labelArt(c)}</div><div class="sc-name">${esc(c.name)}</div><div class="sc-meta num">${esc(PREFS[c.pref])}・${c.cups}杯</div></button>`;
+}
+function bigCard(c, owner){
+  const r = RANKS[c.rank];
+  return `<div class="bigcard ${r.cls}"><div class="bc-top"><span class="num">No.${String(c.no).padStart(3, "0")}</span><span class="sc-rank">${r.label}</span></div>
+      <div class="bc-art">${labelArt(c, true)}</div>
+      <div class="bc-name">${esc(c.name)}</div>
+      <div class="bc-sub">${esc(prefFull(c.pref))}${c.brewery ? "・" + esc(c.brewery) : ""}</div>
+      <dl class="bc-stats"><div><dt>飲んだ杯数</dt><dd class="num">${c.cups}杯</dd></div>${c.go ? `<div><dt>合計</dt><dd class="num">${Math.round(c.go * 10) / 10}合</dd></div>` : ""}<div><dt>はじめて</dt><dd>${dateLabel(c.firstBiz)}</dd></div><div><dt>最近</dt><dd>${dateLabel(c.lastBiz)}</dd></div></dl>
+      <div class="bc-owner">${esc(owner)}さんのカード</div></div>`;
+}
+const JP_MAP = [null,["M630 31l0-3 3-5-1-4 1-2 1 3 0-1 1 0-1 1 3 0 0-1 0 1 2 0 3-3 1-3 3 0 0 2 3 2 0 2 5 3 12 14 2 0-1 0 2 2 0 2 2 1 0 2 4 4 1 3 10 10 4 3 0-1 1 2 11 6 0 2 3 2 16 7 15 3 2 0 0-1 1 2-1 0 1 1-1 1 2 1 0 2 8 3 10 0 3-1 9-9 2 0 8-8 0-2 1 1 0-2 2 0-1 0 1 1 0 5-4 4 0 2-1 0 1 2-6 6 0 2-1 0 1 2-2 5 2 4 1 0 0 2 8 2 1 2-3 0 2 0-1-1 1-1-4 0 1-1-2 0 0 2 2 3 1 7 4 4 4 1 0 1 7-7 1 1 2 0 0-1 4 1-2 2-2 0 0 1 0-1-1 1-4 0 0 2-2 0 1 0-1 0-1 5-1-1 1 2-1-1-7 0-1 1 0-1-3 1 0 1-2 0 0-1-3 1-1 5-2 0 0 2-2 0 0 1-2 0 0-1-2 1-2-2 1-1-1-1-2 0-3 4 3 2-6 0 0-1-8 1-2-2-1 1 0-2 0 1 0-1-6 0-6 2 0 1-9 5-3 4-5 3-9 11-1 3-1 0-3 8 0 2 1 0 0 4-1 1 1 1-1 0 0 3-1 0-2 4 1 2-4-3-1-3-7-4-2 0 0-1-4 0-2-2-5-1-1-2-5-1-1-2-2 0 0-1-5-2-3-4-8-2-6-6-8-1 0-1-2 1 3-2-3 1 0 1 0-1 0 1-4 0-14 8-7 8-3-1 0-1 2 0 0 1 1-2-1 1 0-1-3 0-1-5-3-1-3-5-6 0 0 1-3-2 0 1-2 0-5 5-3 8 1 4 6 2 3 4 3 1 0-1 6-1 3 3 0 2 7 7 3 0 4 2 1 3-3 1-2 3-4 0-3-2-3 0 0-1-2 0-2 2-1-1 2-2-4-1-1 4-7 3 0 7-1 1-5 1-3 3 0 2-3-1 0-1-3 1-2-2 1-1-1 0 0-2-1 0 0-8 1 0 2-6 1-1 1 1 0-4 0 1 1-1 0-4-1 0 1-1-1 0 0-2-1 0-3-5-4-1-1-3-4-1 0-2-1 0 1 0-1-1 0-4 2 0 1-3 0-8-1 0 0-2 2-1 0-2 4-1 3 1 2-3 2 0 0-2 2-2 2 1 0 2 3-1 0-3 1 0 2-4 6-4 0-2-3-2 0-2-6-5 1 0 0-4 1 0-1-2 3 0 0 1 2-1 0-2 2 0 3 4 2 0 0 2 3 0 3 3 3 0 0-1 1 1 5-2 1 3 5 1 0 1 6-3 4-6 1 0 0-5-2-5-1 0 1-5-1 0-1-6 1 0 2-4 2 0 2-2 3 0 2-5 1 1 1-4-1-15 1 0 1-4 2-1 2-8-2-15-7-15zM904 25l5-3-1 0 1-3 2-2 1 1 1-3 3 0 0-2 4 0 0-1 4 1 0-1 2 2 0 2-3 2 2 1-1 4-2 1-1-1-6 0 0 1 0-1 0 1-2 0-3 3-8 2-1 2-1-1-2 3-1-1 0 1-3 1-6 7-2 0 1 1-6 1-2-3-3 0-2 3 2 1-2 1 0 2-2 2-2 0 0 2-3 0-1 2-3 1-5 8-7 1-3 6-4-1 0-3 4-3-1-4 1 0 0 3 2 0 1-1-1-3 5 1 2-2 1-4-4-1 1-3 0 1 4 1 2-4 4-1 4-5 1 1 0-3 1 0-1-4 1 1 1-1 1 2 4 0 1-1-1-2 1 0 1-3 2 0 0-1 3 1 1-1-1-8 3-3 2 1-1 0 2 4 0 3 1-1 1 2 8 0 4-2zM799 87l0-3 10-10 0-3 3-3 0-2 3-2 4 4 2 0 0 1 8 0 3-1 0-1-2 5-2 0 0-1-4 1-1 3-10 2-2 2 0 2-4 1-3 4 0 3-1-1-2 1-1 3 1 1-4 1 0 1-2-1-3 3-1 10-1 0 1-4-5 1-1-6 2-1 0-2 2 0 1-2 2 0 2-3 5-3zM835 105l-1-3-1 1 1-1-1-3 4 0 0-1 0 1 0-1 2 1-1-1 2-2 1 1 1 0-1-1 1 1 1-1-1 0 2 0 2 2-1 2 0-1-1 1-1-1-1 1 1 1-1-1-2 3-1-1 1 0-1 1 0-1 0 1-2 0-2 2zM613 29l1-2 4 1 2 2 0 3-2 2 0-1 0 1-4-1-2-2 0-2 0 1 1-1-1-1 1 0zM544 187l-2-6 1 0 0-2 3 0 2-2 1 2-2 1 0 4-3 3zM608 26l-1 0 1 0 0-2-1 0-1-3 0-2 1 0-2-2 1 1 3-1 1 2-1 0 0 7-1 0zM814 117l-3-3 1-1 5 0-1 2 1 1-3 1z",542,12,384,208],["M598 229l2-10 3-3 0-3 0 1 1-1 3 3 5 1 5 5 6-1 3-3-3 9-1 13 1 4-1 0 0-1 1 1 1 12 1 0-1 0 1 0 1 5 1 0-1 1 2 2 0-1 0 1 2-1 4 4-1 2-3 1 1 1-2 2-2-2-3 0 0 1-4 1 0-2-2 2-1-1-2 3-1-1 0 1-2 0-2 3-4 1-1-1 0-6 1 1 1-2-1 0 0-3-1 1-4-1 1-4 0 1-3 1 0 2-2-1-1 2-1-1-2 2-2-2-3 2 0-2-1 1-3-3-3 0-1 2-10 0 0-1-3 0 0 2-1-1 0 1-1-1-1 1 0-7-3-1 0-2 4-3 2-4 4 1 5-2 3-7 0-9-3-1 0-1 4-1 0-5 4 4 2 0 1-2 4 0 1 1 0 9 3 9 4 0 2-2 1-2-1-1 1 0-2 0 0-1 2-1-1 0 1 0 0-2 3 1 1 3 2 0 2 3 3 0 3-5 1-7 1 0 0-4-2-3-3-1-1 1 1 1 0-1-4 4-3-1-7 3 0 1-2-1 1-4z",561,213,73,66],["M630 271l4-4 3 5 1 0 1 4 1 0 0 3 1 0-2 0 1 1-1 1 3 1-2 2 0 2 5 4 0 2 1 0-1 3 1 4 1-1 0 5-1 0 1 1-1 4 1 0-1 0-1 3 1 0 0-2 2-2 0 2 1 0-1 1 1 1-1 0 2 0-1 0 1 0 0 2-1 0 1 1-1-1-1 3-3 0 0 1 1 1 2-2 2 0 0 1-1 0 0 2-4 1 1 1-1 2 0-1-2 1 0 1 4-1 0-1-2 3 0-1-2 1 1 0-1 0 1 1 0-1 0 2-1-1 0 2 0-1 0 1 3-1 0 1-4 2 0 1 2 0-1 1-2 0 3 3-2 1-2-2 0 2 2 0 0 1-2 0 1 2-2 0 0-1-3 1 1-1-1 0 1 0-1 0 1 0-1-2-1 3 2 1 0 1-1-1-1 1 1 2-2-1 0-2-2 0 0 1-5-1-1 1 1 4-2 1 1 1-2 2 0 2 1 0-2 1 1-1-1-1-4-1-3 4-1-2-3 0 1-2-2 0 2-2-1-1-6 0-1-2-3 0 0-1-5-2 1-3 1 0-1 0 1 0 0-2-2 0 0-4 2-1-2-1 1-2-4-3 1-2-1 0-1-4 3-3-1 0 1-4 4-4-2-5 3-3-3-1 0-3 3 1 1-1-1-1 0-8-1-1 2-1-1-4 3-3 2 1 4-1 2-3 2 0 0-1 1 1 2-3 1 1 2-2 0 2 2 0 2-2 3 0 2 2 1-2z",593,267,57,86],["M626 341l4-1 0 1 3 1-1 1 2 2 0 2-1 0 0-2 0 1 0-1-2 1-1-2 1 1 0 2-1 0 1 2-3 1 0 3 2 0-1 0 1 2-1-1-1 1 0-1 0 2-1-1 0 1 0-1 0 1-2 0 0 2 3 0 0 2-3 1 0 1 4 1-1 1 1 1-1 1 0-2-1 1-1-1 1 4 0-1 0 1 0-1 0 1-2 0 1 0-1 0 1 0 0 2 1-1 0 1 2 0-3 1 1 1 1-1 1 4-2 1-2-2 1-1-1-1-1 1 1-1-1-2-3 1 1 0 0-2-7 1-2 2 0 1 1-1-1 1 1 1-1-1-1 1 1 0-1 0 1-1-1-1 1 0-3-1-2 2 1 0-1 2 1-1 1 1-3 1 2 1-2 0 0 2-1 0-2 4-1 7 1 5-3 0 0 5-4 0 2 1-5-1 0-4-3-1 0-1 0 1-1-1-4 1-1-1 1-1-3-1 0-1-1 1-5-1 1-4 4 0 1-1 1-2-1 0 3-3-1-4 3-3-1-1 3-3-1-1 2-1 0-2-2-1 1-4-1 0-1-4 3 1 1-7-2-1 1-1-3-3 3 0 0-1 2 1 3-4 4 0 2 2 3 0 1 2 6 0 1 1-2 1 0 1 2 0-1 2 3 0 1 2 3-4 4 1 1 1-1 1 1 0 1-1-1 0 0-2 2-2-1-1 2-1-1-4z",577,340,57,61],["M602 264l-1 4 1 1 4-1 0 3 1 0-1 1 1 0-1 1-1-1 0 6-4 3 1 4-2 1 1 1 0 8 1 1-1 1-3-1 0 3 3 1-3 3 2 5-4 4 0 3-1 0 1 1-3 3 0 2 2 2-1 2 4 3-1 2 2 1-2 1 0 4 2 0 0 2-2 2 1 2-2 0-3 4-2-1 0 1-3 0 0-1-3-1-1-4-3 0-1-2-4 1 0-1 0 1-2-1 1-1-3 1-1-2-2 0 0-3-3 1 0 1-5-1 2-3-1-1 1-4 3-2 1-3 2-10 0-8-1 0-1-5-3-3-3 0-1 1 1 1-5 0 0-2-2-1 1-1-1-3 4 2 4-2 4-8 0-3 1 1-1-1 1 0-1 0 1-8-3-2 1-1 0 1 1-1 1 1 0-2 3 0 0 1 10 0 1-2 3 0 3 3 1-1 0 2 2-2 3 2 2-2 1 1 1-2 2 1 0-2 3-1 0-1z",554,264,53,82],["M561 334l5 1 0-1 3-1 0 3 2 0 1 2 3-1-1 1 2 1 0-1 0 1 4-1 1 2 3 0 1 4 3 1 0 2 4 4-1 7-3-1 0 2 2 2-1 4 2 1 0 2-2 1 1 1-5 7 1 4-3 3 1 0-1 2-6 2 1 1-1 1 1 1-1 1 1 0-1 1 1 0-1 1 1 0-1 0 1 7-2 2-2-1-4 1-1-2-4 1 0-3-3 0 0 1-3-1-1 1 0-2-1 1-2-2-2 1-2-3 1-7 2-1-1-1 1-6 6-1 2-2 0-2-1 0 0-2-5-1-2-2 1-1 0-4-3 0 0-1-4-1 0-2 1 0 1-4 7-7 2-8 0 1 1-1-1-1 1 0 1-7z",548,333,44,70],["M578 391l1 1 4-1 0 1 3 1-1 0 1 2 3-1 4 1 1 1 0 4 2 0 0 1 3 0-2-1 4 0 0-5 3 0 0 2 2 2 0-1 0 4 1 0 0 4 1 0 0 9 1 1-1 0 0 9-1 2 1 1-1 1 1 0 0-1-1 1 0 6-1 0 0 5-1 1 1 0-2 2-3 0 1 1-2 1 0-1-2 3-4-1 0-1-3 0-2-2 1 4-2 0-2 3-2 0-6-7-2 0 1-1-1-3-2 0-1-4-8-2 0-1-2 0 0 1-1-1-3 1 0 3-1-1-1 1 0-1 0 1-8 3-1 2-2 0 0 1-1-1-2 3-8-1 1 0 0-8-1 0 1-4-3-2 0-2 2-2 0-5-1-1 2-2 0 1 5-2 1 1 1-3 2 0 0 1 1-1 1 1 0-1 1 1 2-1-1 0-1-7 2 0 2-5 4-3-1-2-2 1 1-1 2 2 2-1 0 2 1-1 3 1 0-1 3 0 0 3 4-1 1 2 2 0 0-1 4 1 2-2 0-2-1 0 0-5 1 0-1 0 1-1-1-1 1-1z",533,391,76,59],["M589 443l2 2 8 2 0 2-2 0-2 9-1 0-2 4 0 3-1 0 1 1-1 0 0 2 1 0-1 0 0 3 1 0-2 2 0 2 0-1-1 1 0 6 2 6 4 6-2 1 1 0 0 2 0-2 1 0 1 3 1 0 3 6 0-1 1 1-2 0-4-5-3-1-5-5-1 1 1 2-3-1-5 3-2-1-5 2-1-2-2 0-2-2-1 1-5-5-3-5-3 1 0-3-1 0 0-4 1 1 3-1 2-2 0-3 3 1 0-2 2-2 1 1 0-1 3 0 2-2 2 1 2-1-1-1 1 0 0-2 2-2-1-1-1-8 3 0 0-2-1 0 0-8-1-1 2-1 6 7 2 0 2-3 2 0-1-4z",554,443,47,60],["M565 432l0 1 8 2 1 4 2 0 2 16-3 0 0 1 2 8-1 0-2 6-3-1-2 2-3 0 0 1-1-1-2 2 0 2-3-1 0 3-2 2-3 1-1-1-1 1 0-2-2-1 1-1-1 1-7-1 1 0-2-1 0-2-3-2 2-2 1-2-1 0 2-1-1 0 0-2 1 0-1-1 2-1 0-2-6-1 0-3 1 0-1-1 2-1-1-3 2-1 0-2-2 0 0-2 5-5 1 1 3-3 2 0 0-1 2 0 0-1 2 0 2-2 0 1 1-1 1 1 0-3 6-1z",539,432,39,48],["M511 469l-4 1-2-1-1 1-2-2 0-2-1 0 2-4-1-1 1 0 0-2 4-2-1-2 3 0 0-1 1 1 2-2 7-1 0-3 3 0 1-4 2 1-1-4 4-1 2-2-1 0 1-2 3 3 0 2 5 1 0 1 4 0-2 2 0 2 2 0 0 2-2 1 1 3-2 1 1 1-1 0 0 3 6 1 0 2-2 1 1 0-1 1 0 2 1 0-2 1 1 0-3 4 3 2 1 3 4 0 1 1 3-1-1 1 2 1 0 2-1-1-1 2-1-2-5 2-5-4-1 2-2-2 0 1-2 0 0-1-4-1-3 4 0 4-2-1-3 3-1-1-3 3-2 1-1-1-2 3-1-2-2 0 0-4 1 0-1-1 1 0-3-1 0-2 0 1 2-1-1-5 2-1 0-5-1-1z",501,437,52,54],["M531 476l2 0 2 2 2 0 0-1 2 2 1-2 5 4 5-2 1 2 2-2 1 4 1 0 0 3 2 0 0-1 1 1 1 5 3 4 0 6-3-1 0-1 0 1-3-1 1 1-1 1-4-1-1 2 0-1 0 1 0-1-4 1 1-1-1-1 0 1-6 1 0-2-2 0-1-2-5 0-6-2 0-1-3 1-1 2-1-1 0 1-4-1-1-2-2 0-1-5 2-2 1 1 2-1 3-3 1 1 3-3 2 1 0-4 3-4z",514,476,48,26],["M557 485l9 10 1-1 0 1 4 1 1 2 5-2 2 1 5-3 3 1-1-1 1-2 5 5 3 1 4 5 3 1-1 1-2-1-8 2-5 5-4 8 0 4 1 1-1 7-2 0 0 2-2-1 0 1-2 0-2 2 0-1-3 0-1 3-2 0-3 3 0 3-2 2-3 0-1-2-3-1 0-1 3 0 0-1 1 1 1-1-2-2 1 0-1-1 1-1-1-1 1-1-1-4 2-1 0-2-1-2-3-1 2 0 2-2-1-1 2 1 1-1-1 0 1 0-1-3 2 0 0-1 1 1-1-1 1 1 1-2 1 1 1-4 1 1-1-1 2 0 0-1 1 1-1-1 1 0 0-1-1 1 1-2-4-2-1-3 0 1-3 1 1 0 0-1-1 1 1 1-1 1-1 0 1-1-1 0 1 1-2 0 1-3 1 0 0-2-2-2 1-1 0-6-2-2-1-5-2-3z",556,485,46,60],["M524 497l0-1 3-1 0 1 6 2 5 0 1 2 2 0 0 2 3 0 0-1 3 0 0-1 1 0-1 2 1-1 0 1 1-1 1 1 1-1 0 1 1-2 4 1 1-1-1-1 2 1 1-1 0 1 3 1-1 1 1 0 1 4-1 0 0 2-4 0 1 0-1 1-1-1 1-1 0 1-1 0 1-1-2 1 0 4 2-1 1 2-1 1-4-1-5-5-2 0-1 2-2-1 0 1 2 0 0 2-1-1 1 0-1 0 0 2 1 0-1 2-4-5-3 0 0-1-2 1-2-3-1 1-3-3-2 0-3-3 0-4-1 1 0-2zM544 556l-4-1 0-5 4 2 0 4z",524,495,39,61],["M531 506l2 2 1-1 2 3 1-1 4 1 4 5 1-1-1-1 1-3-2 0 0-1 2 1 1-2 4 1 3 4 4 1-1 1 0-2-1 0 1 1-1 1-1-1 1 0-3 3 0-1-2 1 3 1-1 2-1-1-1 1 0-1 1 1-1 0 1 0-1 4 0-1 0 1 1-1 1 1-2 1 5 2-4 4 1 2-3-1 1 0 0-2-1 0 1-1-1 0-1-4-4 0 1 0-1-1-9 1-4 3 0 2-1 0 1 3-1-1 0 1-4 0 0-2-2-1 0-4 2-2-1-4-4 0 1 0 0-2 2-2 5-2 1-8z",522,506,36,27],["M548 362l0 1 2 0 2 2 3 0 0 4-1 1 2 2 2 0 0 1 0-1 3 1 1 4-4 3-4 0-1 2 1 0-1 3 1 2-2 1-1 7 2 3 2-1 1 2-4 3-1 4-3 1 1 7 1 0-1 1-1-1-1 1-4-1-1 3-1-1-5 2 0-1-2 2 1 1 0 5-2 2 0 2 3 2 0 3-1 0 1 1 0 8-3-1 0-2-3-3-1 2 1 0-2 2-4 1 1 4-2-1 0 2-1 0 1 1-4 1 0 3-6 1 0-2-1 0 2-1-1-3-3-1 1-1-2-1 0-4-2-2-6 2-1 4-3 0 1 2-1 0 0 2-3-1 0-1-1 2-2 0 0-1-1 1 0-1-3 3-1-1 1-4-7-1 0 4-4 4-1-3-1 0 1-1-1-5-3-1 0-1 13-5 5-5 1 1 4 0 2-2-1 1 1 0 9-9 3-1 2-5 6-6 3-11 10-6 0-1 3 0 7-4 3-6 1 0 1-12 1 0 3-8zM495 400l-1 0 0-2 3-1 0-3 2-2 0-2-3 0 0 2-1 0 0-3-1 0 1 0 0-4 8-8 0-2 3-2 0 6-1 0 0 2-2 2 0 3 1 1 5-1-1 0 1 0-1 4-2 1 0 3-4 2-2 3-4 0-1 1z",471,362,91,91],["M471 441l0 1 3 1 0 3 1 0-1 3 2 2-1 1 1 1-1 1 1 3-1 0 1 0-1 4-4 4 0 4-2 0 0 2-3-1 0-1-5 0 0-2-3 1 0 1-1-1 1-1-3 0-2 2 0-2-2 0-2 2 0 2-2 0 0 3-2 2-2 0 1-2-2-2-1 1-2-1 1 1-1-1-1 3-2-1 1-2 0-2-1 0 0-2 1 0-1-1 1 0 0-4 1-1-2-2 1-3 1 0-2-3 3-2 0-4 1-1-1 0 1 0 0-3 2-2 1 1 4-1-3 5 4 4 2 0-1 1 1-1 1 1 8 0 2-2 0-2 1 0 0-4 1-1 8-2z",436,441,40,35],["M448 417l2-2 3 0 3-2 0 1 0-1 0 1 1-1 0 1 2 0 0 3 1 0-1 1-4 0 0 4 1 0-1 1 1 1-1 1-1-1 1 1-5 0-4 6 0-1 0 1-3-1 1-2-3 1 1 0-2 3 1 2-2 2 1 1 2-2 2 3 3-3 0 7-3 0 0 1-2-1-2 2-1 8-3 2 2 2-2 3 1 3 1 0-1 1 0 4-1 0 1 1-1 0 0 2 1 0-1 4 1 3 2 0 0 1-1 0-1 4-2 0 1 0-1 4-4 1 0-2-2 0 0-2-2 0 0-1-1 1 0-1-4 1-1-2 0 1-2 0-1-4-3-1 0-2-1 0 3-3 2 0 4-6 3-2 3-6 2-1 4-9 1-3-1-1 1-3-1 0 1-1-2-2 1 0-1 0 0-5-2 0 0-4 2-2 0-4 2-2 0 1 0-1 2 0 0-1 4 0 6-3zM443 435l-2-3 1 1 2 0 0-1 0 1 0-1 0 1 2 0 1-1 0 2-4 1z",414,413,46,74],["M414 475l1 0 0 2 3 1 1 4 2 0 0-1 1 2 2 0 0-1 1 1 1-1 0 1 1-1 0 1 2 0 0 2 2 0 0 2 4-1-1 4 3 3-1 1 2 1-1 5-2-1 0 1-3 0 0 1 0-1-1 1 0-1-1 1-2-1 0 1-3 0 0 1-6-2-2 2 1 1-2 2 1 1-2 1 0-1-4-1-1 1 2 4-1 2 0-1-2 0 0 3-3-1-2 3-2-2-2 6-3-1 0 2-4 1 0 1-4-1 0-1 0 1 0-1-1 1 0-1-3 0 1-1-2-1-1-5-1 0 1-2 1 0-1 2 2-2 1 4 3-3 2 0 0 1 0-1-2 1 1 1-1 1-1-1 0 1 0-1 0 1 3-1 0 1 0-1 0 1 1-1 1 1 1-3 1 0-2 1-1-1 1-2 3 3 2-1-2-2 1 1 0-1 0 1 2-1-2-3 2 2 1-1 1 1 1-2 2 1-1-6 3-1-1 1 1 0 0 4 2 0-1-1 1 0 1-4-1 0 1-1-5-5-1-6 2-1 1-5 4-4-1 0 1-1-1-1 5-2 0-1z",382,475,56,48],["M500 491l3 1 1 3 1-1 5 0 0 2 3 0 0 1 0-2 4 0 1 2 3 0 0 1 3-1 0 2 1-1 0 4 3 3 3 1-1 8-5 2-2 2 0 2-10 2 0-2-3 0 0-2-2 0-1 1 0 5-1 0 1 6-2 2 0-1-4-1-1-6-3 0 0 1-2-2 1 0-1-1 0-2 1 0-1-3 1 0 0-5-1 0 0-4-2-1 0-3 2-2-2-1 0-2 1 0 1-3 2 1 2-2 1-4z",493,491,38,41],["M507 438l2 2 0 4 2 1-1 1 3 1 1 3-2 1 2 2-2 0-2 2 0-1-4 1 1 2-4 2 0 2-1 0 1 1-2 4 1 0 0 2 2 2 1-1 1 1 2-1 4 1 0 5-2 1 1 5-1 1-1-1 0 2 3 1-1 0 1 1-1 0 0 4 3 1 1 5-2 0 0 2 0-1-3 0 0-2-5 0-1 1-1-1 1-1-4-2-1 4-2 2-2-1-1 3-1 0 0 2 2 1-2 2 1 6-3 2 1 0-1 1 1 4-2 0 0 2 2 1-1 2-2 0-3 3-5 2 0 2-5 1 0-1-4-1-1 2 0-1-3 1 0-2-1 0 0-2 1 0-1-1 1 0-1-1 1 1 1-1-1-4 3 0-2-2 1-3 1 0-1-2-2 0 0-2-2 0 1-4-2-1-1-4-3-1 0-1-3 0 0-2 2 0 0-3 4 1 1-1-1-1 5-4 1-4-3-1 1-1-1-1 2-1-1-3 3-3 0-3-2-2 0 1 0-3 2 0 0-4 4-4 1-4-1 0 1 0-1-1 1-1-1 0 1-2-1-1 4-2 1-6 7 1-1 4 2 1 2-3 0 1 1-1 0 1 2 0 1-2 0 1 3 1 0-2 1 0-1-2 3 0 1-4 6-2z",458,438,57,92],["M447 471l2 0 0-2 2-2 2 0 0 2 2-2 3 0-1 1 1 1 0-1 3-1 0 2 5 0 0 1 2 1 0-1 3 3 0 3-3 3 1 3-2 1 1 0-1 2 3 1-1 4-5 4 1 1-1 1-4-1 0 3-2 0 0 2 5 1 2 5 2 1-1 4 2 0 0 2 2 0 1 2-1 0-1 3 2 2-3 0 1 1 0 3-1 1-1-1 1 2-2 0-4 3 0-1-2 0 1-1-2 0-2-2-2 2-3 0 0-1-4-1 0-2-4-3 1-1-2 0-1 2-7 1-2 5-1 0 0 6-1-1 0 1-1-1-1 1 0-2-2-1-1-3-3 1 0 1-3-1 1-1-1 0 1-1-1-1 2-2-1-1 1-1 0-2-1 0 1-2-2-1 1-2-1-2-3 1 1-4-2 0 0-3 1 0-1-1 2-1-1 0 1 0-1-2 2-2 6 2 0-1 3 0 0-1 1 1 1-1 1 1 1-1 0 1 0-1 3 0 0-1 2 1 1-5-2-1 1-1-3-3 0-3 1 0 1-3 0-2-1 0 2 0 0-2 2-2 0-1-2 0 0-2 1 0 1-3 0 1 1 0-1-1 1 1 0-1 0 1 2-1 2 2-1 2 2 0 2-2 0-3z",416,467,55,66],["M494 508l1 0 0 4 1 0 0 5-1 0 1 1 0 2-1 0 1 3-1 0 2 2 0-1 3 0 1 6 4 1 0 1 2-2-1-6 1 0 0-5 1-1 2 0 0 2 3 0 0 2 7-1 0-1 0 1 0-1 1 1 1-1 4 0 1 4-2 2 0 4 2 1 0 2 3 0-1 1 1 6-1 0 3 2-1 3 1 0-3 2-1 5-2 0-1 5-1-1-2 3-1-1-2 2-2-2 0-2-1-1-1 1 0-2 2-2 0-1-1 1 1-1-1 0 0-3 1 0-1-1 0-2 1 0 0-2-1 0 0-2 1 1 0-4 0 1 5 0 0-2-1 1 0-2-5-3-7 1-3 5-1-1 1 0-1 2 1 1 0-2 1 1-8 5 0 4-5 5-1 3 0 2 1-1 0 2 1 0-5-1-2-2 0 1-1-1-9 0-2 1 0-1-11-1 0-2-1 0 1-6 2 0 0-1 2 1 0-2 2 0 0-3 3-2-1 0 1-1-1-1 3-2 0-2 2-2 0-2-1 0 2-1-1-1 3 0 0-2 5-2 1-2 4-1 1-2-2-1 0-2 2 0 0-2-1 0 1-3-1 0 3-2 0-2z",464,508,68,52],["M443 519l2 0-1 1 4 3 0 2 2 0 2 2 3 0 2-2 2 2 2 0-1 1 2 0 0 1 4-3 2 0-1 0 1 4 2 0 0-1 1 1 1-2 2 0 2 2 3-1-2 2 1 0 0 2 0-1-1 1-1 4-3 2 1 1-1 1 1 0-3 2 0 3-2 0 0 2-1-1-3 1 0 3-1 0 1 5-15 5-1-1-3 1 2-4 1 0-1 1 3 0-1-1 5-1 1-3 1 1 0 2-1 0 2 0-1-2 2 0 0-1 0 1-1-1-1-4 0 1-1-1 0 1-1-1-2 1 0-1-1 3-2-2-4 1-1-2-2 0 1-7 0 3-2 1 1 1-1 0 0 4-1 0 3 4 0-1 0 1-2 0-4-3 1 0 1-4-2-2 1 0-1 0 0-5 1-2 1 1-1-1 2-4-2 1 0 2-1-1 1-1-1 0 0 3-1 0 1-2-2 2-1-3-3-2 0-7 1 0 2-5 7-1 1-2z",432,519,47,42],["M426 527l1 3 2 1 0 2 1-1 1 1 0-1 4 4 1 3-2-1-4 4 1 0-1 1 2 0-1 0 0 2-1 0 0 2-2 2 1 0-3 3 0 4 1 0-1 0 1 0-1 4 0-1 0 1 1-1 0 1 1-1 0 1 3 0 0 2 5 3 2 0-1 0 1 1 1-1 1 4 1-2 1 1 0 2-1 0 1 1-2 0 0-1 0 2 0-1 0 1-1-1 0 1-2 0 3 0-1 0 1 1 1-1-1 0 1 0-1 1 1 3-2 2 0-1-4 0 0-1 4 1-1-1 1 0-1-1 0 1 0-1 2 1-2-1 1-1-1 1-1-1 0 2-1-2 0 1-1-1 0 1-3 1 0-2 1 1 0-2 0 1 1-1-2 0 0 1-1-1 1 0-1 1 1 0-2 0 0 1 0-1 0 1 2-1-1 2-3 1 1-1-1-1-1 3-2-2 0 2-1-1 1 0-1 0 1 0-1 1 1 1-2-2 1 0-2 1 1 1-2 0 0 1-1-1 1 0-2 2 0-2-3 3 1 0-1 0 1 4-1-1-1 1 1-1-1 1 0-2-2 2 0 1 2 0-1 1 2 1-2 0 2 2-1 1-1-1 0 1 1-1-2-1-1 2 1-1 1 2-2 0 1 0-1 1-1-1-1 1 1 1-3 1-3 8-1-1-1 1-4-4 0-4 1 1 1-1-1-1 0 1 0-2 2 0-1-1 2 0 0 1 1-1-1-1 2 0-1-2 1 0 0-2 4 1-1-1 0-2 1 0 0-5-1-1 1 0 1-3-2-2 2-1-2-1-1-3 1 0 0-2 4 0 0-1 1 1 0-2 1 0-1-2-2 0 0-2-2 1 0-1-3-1 1 0-1-1 1 0 0-3-1 0 2 0 0-2-1 0-2-5 3 0 0-2 2-1-2-2 0 1 1-1 0 1 7 1 0-1 2 0 2-2 0-2 2-2-1 0 1-1-1 0 1-5 1 0-2-5 5-2z",399,527,43,77],["M411 505l4 1 1 3 2 0-1 4 1-1 0 1 1-1 2 1-1 3 2 1-1 1 1 1 0 2-1 0 1 2-2 2 1 1-1 2 1 3 2 1-1 1 1 1-1 0-1 4 1 1-1 1 1 0-1 0 0 2-1 0 0 2-2 2-5 1-4-1 0-1-1 1 0-1 2 2-2 1 0 2-3 0 1-1-3-1-1-3 0 1-3 0 1-3-3-3 1-1-1-1 1-1 0-4 1 0-1-1 0-5 1-1-2 0 0-2-2-2 2-1 0-2 2 0 0 1 2-1 1-5 2 2 2-3 3 1 0-3 2 0 0 1 1-2-1-3-1 0 1-2z",395,505,28,45],["M366 513l-5 1-3-3 1-4 0 1 2 0 0-1 2 0 0-2 2 0 0 1 0-1 2 0 1-2-1 0 6-2 4 4-1 0 0 2 0-1-2 1-2 6 2-3 0 2 1 0-1 1 4 2-1 0 0 2 1-2 0 1 1-1 1 1-1 0 1 0 0-2 0 1-2 0 0-3 0 1 3-2 0 1 2-2-1 0 0 2 1-1 1 1-2 2 1 0 1 5 2 1-1 1 3 0 0 1 1-1 0 1 0-1 0 1 3 1 3-1 2 2 0 2 2 0-1 1 0 5 1 1-1 0 0 4-1 0 1 2-1 1 3 3-1 3 3 0 0-1 0 2 4 2-1 0 0 2 2 2-1 0 0 2-2-2-3 0 1-1-2 1 0 2 0-1-1 1-4-1-2-7-1 1-2-5-2 1 1-3-1 1-1-1 1 3-3 0-1-4-3 0 0-1-1 1-1-1 1-1-1 0 1-2-1-3-4 0 1-2-4 1 0-2-2-1 1 0 0-2-4 0-1 1 0-1-2 0 1-1-1-1 0 1 0-1-3-1 0-4 1-1 2 2 0-1 2 0 0-4-1 0 1 0-1-1 1 0 0-2z",358,501,49,54],["M379 538l1 0-1 1 1 1 0-1 0 1 1-1 0 1 3 0 1 4 3 0-1-3 1 1 1-1-1 3 2-1 0 2 4 4-1 4-1-1 1 2-2 1 0 4-1 1 2 1-2 2 2 2-1 4 1 1-1 1-4 0-2 2-2-1 0 1-3 0 0 1-2-1-2 2 0-1-2 0-2 2-4 0 0-2 0 1 2-2 3 0 6-6-1 0 1-1 0 1 0-4 1 2 2-2-2-3 1 0 0 2 0-1 1 1 1-1-1 0 1-1-1 1-1-1 1 0-1-1 1 0-1 0 1 0 0-2-1 1 0-3 0 1-1-1 3-2-1-3-1 0 1-4-1-2 2 0-5-2 1-1-1 0 0-3-1 0 1-1 1 1z",368,537,26,39],["M359 507l-1 4 3 3 5-1 0 2-1 0 1 0-1 1 1 0 0 4-2 0 0 1-2-2-1 1 0 4 3 1 1 1-1 1 2 0 0 1 1-1 4 0 0 2-1 0 2 1 0 2 4-1-1 2 4 0 1 1-1 4 0-1-2 1 1 0 0 3 1 0-1 1 5 2-2 0 1 1-1 0 1 0-1 5 1 0 1 3-3 3-2-2-3 0 1 1-5 1 1 0-1 0 1 1-1 1-4 0-1 1-5-2-3-3-1 1-1-1 1-1-2 0 1 0-1-1-1 1 1-1-2 0 0-1-2 0 0 1-1 0 1-1-1 1-1 0 1-1-1 1 0-1-1 1 0-1 0 1 0-1-1 1 0-1-1 1 0-1-2 1 0-1-1 1 0-2-1 0 1 0-1 0 0 2-2 2-2-2-1 2-1-1 1-1-1-3-2 0 0-3 2-1-2-2 1-1-1-3 3-2-1-1 2-1 0-2 1-1 1 1-1-4 5-2-1-9-2 0 0-4-1 0 1 0 0-2-1 0-1-3 2 0 0-1 1 1-1-1 1 1 1-2 5 0 0 1 0-1 0 1 3-1-1 1 4-1 0-1 1 0-1 1 4 0-1 1 2-1zM355 569l8-9 2 1 0-1-1 4-4 4 0 5 1 0 1 4-2 0-3 3-4 1 0-2-1 0 1-2-3 1 1 0 0-2-1 0 1-3 2 1 2-5z",334,506,49,75],["M393 551l1 0 1 3 3 0 0 1 1-1 1 1 1-3 1 0-1 1 3 0 1 2 2-2 1 4-2 0 1 0 0 3-1 0 1 1-1 0 3 1 0 1 2-1 0 2 3 1-1 3-1-1 0 1-4 0 0 2-1 0 1 3 2 1-2 1 2 2-1 3-1 0 1 1 0 5-1 0 1 3-4-1-1 3-3 0-1 1 0 2 1 0-1 1-1-1 0 2 1 0-1 1 0-2-3 0 0 1-1-1 0 1-4-1 0 1-2 0-1-1 2-5-2-1 0-2-2 0 0-2 2-1 2-5 3 1 1-1-1-3-2 0 0-4-1-1 2-1-1-1 1-4-2-2 2-2-2-1 1-1 0-4 2-1-1-1 0-1 1 1 0-2z",386,551,28,46],["M385 572l5-1 1 1 0 4 2 0 0 2 1 0-1 2-3-1 0 2-4 4 0 2 2 0 0 2 2 1-2 5 1 1 2 0 0-1 3 0 0 1 0-1 0 1 1-1 0 1 4-1 0 5 4 4 1 0-1-1 2 1-2 2 1 2 0-1-2 1 1 0-1 1 0 2 0-1 1 1-2 0-1 3 0-1-3 1-1 4-2 0 1 0-1 0 1-2-8-1-3-3 0 1-1-1-1 1-2-2 0-3 0 1-1-2 0 1 0-1-2 0 3-3-1-1-1 1 1-1-2 0-1-2-3 0 1-1-1-1-1 1-3-5-3 1 1-3 2-1-2 0 1 0-1-1 1-1 1 1 2-2-1-2-3-1 2-2 1 1-1-2 0 1 0-1 4-1-2 1 1-1-2-1 0-2-2 0 1-1 0 1-2-2 0-2 1-1 0 2 4 0 2-2 2 0 0 1 2-2 2 1 0-1 3 0 0-1 2 1 0-1zM401 591l4-1-1 0 1 2-2 0 1 0-1 2 0-1-3 1 1-3z",366,571,39,47],["M339 509l1 3 1 0 0 2-1 0 1 0 0 4 2 0 0 4 1 0 0 5-1 1-2 0 0 1-1-2-3 3-3 0 0-1 0 1-2 1 0-1-1 2-1-4-1 0 1-1-2-2-4 0 0-3 0 1 0-1-3 1 0 2-3 0-1 3-2-2 1-1-9-2-1 5-2 0 1 3-1-1 0 1 0-1-1 1-4 0 1 3-5 1 0 2-2-1-1 1 0-1-2 1-1-1 0 1 0-4 2-1 0-2-2 0 0-1 4-2 3 0-1-2 1 0-1 0 1-6-4-3-1-3 3-1-1 2 2 2 5 1 1-2 5-1 0-1 4 1 0 1 9 0 1-1 0 1 4-1 0-1 0 1 5 0 4-1 3-3 3 0 0-1z",289,509,55,28],["M293 513l-2 0 0 1 5 5-1 4 1 4-3 0-4 2 0 1 2 0 0 2-2 1 0 3-4 0-1 1-1-2-1 1-5-1-1 2 1 1-2 0 0 2-3 3 0-1-2 0-1 3-1 0 2 1 0-1 1 3 0-1-4 1-1 2-5 0-1-1-1 2-1-1-3 0 0 1-3-1 0 2-4 2 1 1 0 2-2 2 1 2-3 2-1 2 1 0 0 2-2 0 0 2-1 0 1 3-1 0-1 3-1-2-2 2-2-1-1 1-1-3-1 0 1-4-3 1-1-1 1-2-2-1 2-2 0-2 1 0-2-2 1-1-1 0 0-2 6-1 2-2-1-1 3-1 3-3 0-2 1 1 2-2-1 0 1 0 1-3 2 0 3-4 3 0 5-8 0 1 4-4 4-1 2-3 0-3-2-2 2 0 0-1 3 1-1-2 3 0 0-1 3-1 4 0 0-1 2 0 3-3 2 2 1-1 0 1 1-1 0 1 1-1 1 1 3-1 0 1-3 0 0 1zM293 482l0-1-1 1 0-1 1 1 0-2-1 1-1-1 0-2-1 0 1-2-1 0 3-3 1 1 1-1 4 4 0-1-1 1 0 3-1-1-1 1 1 0 0 2-1-1-3 1zM283 488l-2-1 0-2 1-1 1 1 1-2 1 1 0-1 0 1 0-1 2 0 0 1-2 0 0 3-2-1 1-1-1 1-1-1 1 3zM286 488l0-4 1 1 1-1 1 1-1 1 1 0-1 1-1-1 1 1-2 1zM286 490l-1-1 0 1-2 0 0-2 3 1 0 1z",229,473,70,102],["M324 522l0 3 4 0 2 2-1 1 1 0 1 4 1-2 0 1 2-2 0 1 3 0 3-3 0 2-1 0 1 4-1-1-1 3-2 1 1 1-3 2 1 1-1 3 2 2-2 1 0 3 2 0 0 2 1 0-1 2 1 1-1-1-1 1 0-1 0 1 0-1-1 1-3-1 1 2 1-1 1 1-2 2 0-1 0 1-2 0 1 2-2 0-1 2-5-2 0 1-2 0 1 1 0-1 3 0 0 2-2 1 1 1-2-1-1 4-4-1-1 3-3-3 0-2-1 1 1 0 0 2-1-1 0-3-1 0 0 2-1 0 1-1-2 0 0 1-2 0 0 2 0-1-2 1-2-3 1 4 0-1-2 1 1-1-2-1 1-1-1 0 0-3-2-2-1-11-3-3 1-7-2-2 1 0 0-2 5-1-1-3 4 0 0-1 2 1-1-3 2 0 1-5 7 1 0 1 0-1 0 1 2 0-1 1 2 2 1-3 3 0 0-2 2 0 0-1 1 1 0-1z",294,522,46,47],["M277 535l2 0 0 1 4-1 1 2 1-1 4 0 0 1 0-1 1 1 3-1 3 3-1 7 3 3 1 11 2 2 0 3 1 0-1 3-1-2 1 3-1-1-1 3-2 1-2-2-2 1 1-1 0-2-1 0 1 0-2 2 0-1-4 2-1-1-1 3-2 0 0 1-1-1-3 1 0-1-2 2-3-1 0 2-2 0 1 2-3 0-2 2-2-2-1 2-2 0 1 0-1-1 1-1-2-2 0-3 1 0-1-1 1 0-3 0 0 1 0-1-4 0 0 1-1-1 1 1-5 4 0 2 1 0-3 1 1-2-2 1 1-1-1 1 0-2-1 0 0-4-1 1-2-5 1-1-1-3-1 0 4-4-1-1 1-3 1 0-1-3 3-1 1-3 2 0 0 1 4-1 1 1 1-2 1 1 5 0 1-2 3 0 0-1 1 1 0-2-3-1 1 0 1-3 2 0 0 1 3-3 0-2 2 0-1-1 1-2zM260 584l1-4-1 1-2-2 0-2 2 0 0 2 1-1 1 2 0-2-1-1-1 1 1-1-1-1 2 0 0-1 1 1-1 6 1 0-3 1 0 1zM265 586l0-1-4 1 0-2 2-1 0-3 2 1-1 1 0 1 1-1 0 2-1 0 1 1 0-1 2 0-2 2zM278 580l-1 0 0-2 1-1 1 1 2-2-1 3-2 1zM291 576l-2-1 0-3 3 2-1 2zM254 578l-1-1 3-3 1 2-3 2zM286 577l0-2 3-1 0 2-3 1zM292 572l-2 0 0-2 3 0-1 0 0 2z",244,535,58,51],["M230 556l0 2 1 0-1 1 2 2-1 0 0 2-2 2 2 1-1 1 1 2 3-1-1 3 1 3 4 1 2-2 1 2 1-3 1 0-1-3 1 0 0-2 2 0 1 1-1 1 1 3 1 0 0 2 1-1 1 6 0-1 1 1 1-1-1 2 3-1-1 1 1 3-2 1 1 4-1 0 1 0-1 0 0 3-3 1 0 1-1-1 2 6-2 0 1-2-4-1 1-1-1 1-3-1 1 0-1 0 0-2-1 1-4-4-2 2 1 1 0-1-2 0 3-2-1-1-1 1 1-2-3 1 1-2-3 1 0 1 0-1 0 1-3 0 0 1-1-1-1 2-2 0-2-2 1 1-2 1 1 1 0-1-2 1 1-2-2 2 1-1-1-3-1 2 1 1-2 1 1 1-2 0-2 2-1 0 1-1-1 1 0-2 0 1-3 0 0-3 0 1-2-1-3-3-2 2 1 0-1 0 0 2-4 3 1 0-2-2 0 1 0-1 2 1-1-1 1 0 0-3-1 0 1-2-2-1 0-3 2-1 0-4-2-3 1 0 0-3 2 1 0-1 4-1-1-1-3 0 0 1-1-1 3-2 0 1 5 0 0 1 1-1 0 2 2 0 0-1 0 1 1-1 4 1 1-2 3 0-1-2 1 1 2-2-1-1 1-1-1 0 3-1 2-2 0-2 2 0 0-1-1 1 0-2 3 1-1-1 2 0-1 0 1-1zM251 597l-1-1 0-4 1 1 0-1 2 0 0 1 1-1 2 3 3-1 0-2 1 1 2 0 0-1-1 2-1-1-1 2 0-1-2 1 1 0-1 1 1 1-2 0 0-2-2 0-1 2 0-1-2 0 0 1zM210 570l-1 0 0-2 0 1 4-1 0 1-3 1z",197,556,65,42],["M341 580l6-1-1 0 1-1 0 2 3 1-2 2 1 0-2 6 1 0-1 0 1 0 0 2 0-1 1 1 0-2 3 3 0 3-3 2 0-1 1 1-1 1 2 0 0-1 0 1 0-1 0 1 0-1 2 1-2 0 3 0-2 2-4 1 0 1-1-1 0 2-2 2-2 0-1 2-3 0-1 1 1 1-1 2-2 0 1 0-1 0 1 1-1 1 0-1-5 0 0-2-1 0 1 0-1-1 1-1-1-2 1 0-2 0 0-1-3 1-1-7-3-1 0 2-4 0 0-2-8-1 1-2-1 0 1 0-1-1 1-3-1 0 4-5 1 1 1-2 4 0 0-1 2 2 3 0 0-2 4 0 1-3 5 0 1 1 0-1 3 0 0 1 2 0 0-2z",310,578,44,35],["M329 582l0 2-4 0 0 2-3 0-2-2 0 1-4 0-1 2-1-1-2 3-3 0 0-1-2 0 2-1 0-8-3-1 1 0-1-1 2 0 2 2 1-1-1 1 1 0 3-4 1 1-1-1 3-1-1 0 0-2 0 1 1 0-1-1 1 1 1-1-1 2 2-1 0-2 3 0 0 1 1-1 0 1 2 0 0 1 0-1 1 1 1-1 0 1 0-2 2 1-1 0 1-1-1-1 2 0 0 4 1 0 0-2 0 1 1-1 2 1 0-1 0 4 2 0 2 2 2-1 1 5-2 0 0-1-3 0 0 1-1-1-5 0-1 1zM337 562l1 0-1 4 1 1-1 1 0-1-2 1 1-2-2 1 0 2-1 0 0-3 0 1 0-1-4 1 1-2 1 1-1-2 3 0 1-2 1 1 2-1z",306,562,35,27],["M264 608l5-3 2-3 0-2-1 0 0-1 1 1-1-2 2-1-1 0 0-2 2 0 1-5 3-3 3 0 0-3-1 0 0 1 2-2 7 11 0-1 1 1 1-1 0 1 0-1 3-1 0-1 1 1 2-2 1 1 0-1 0 1 3-1 0 1 3 0 0 1 1-1 0 1 3-4 4 1-1 2 1 0 0 2-1 0 1 2-1 1-3 0 0 1-2-1-2 3 0-1 0 1 0-1-4 0 0 1-1-1-1 1-3-1-1 3-2-1 0 2-3 3 0 2-2 0 0 3-1 0 1 3-1 0-1 3-2 0 0 1-1-1-1 1-4-1-1 1 1 0 0 3 3 2 0 2-5 3 0 3-3 3-3-2 0 2 2 2 0 2-1 0 1 4 1 0-2 3-6-1 1 0-1 1 1 1-2 0 0-2-1 0 2 0-1-2 3 1-5-5-2 2 1 0 0-3 0 1 3 0-1-1 1 0-1 0 0-1 1 1 0-2-1 0 2 0 0-1 0 1 0-1-3-1 1 0 0-2-1 1-1-1 1-1 1 1 0-1 0 2 2 1-1-1 1 1 1-1-2-1 3-1-1 0 1 0-1-1 1-2-3 1 0-2 2 0 0-1-3 0 1 0-1 1 0-1-1 1-2-1 2-2-1-1-1 1 0-2 1 0-1 0 1 0-1-1 1-1-1 0 2-1-2 0 1-1-1 1 0-1-2 0 0 1-1-1-1 2-4 1-2 3-1 0 1-1-1-1 0 1-2 0-2 2 4-4 1 1 1-1 0 1 1-1-1-1 1 1 1-2 0 1 1-1 1 1 0-2 2 0 3-3 0 1 0-1 2 0 0-2 4-3zM282 580l-1 0 0-1 2 0-1-4 1 1 1-1 1 4 1 0-4 1zM285 585l-1 0 0-3 1 1-1-3 2 0 0 2 2-1-3 4zM288 580l-3 0 0-1 3-1-1 0 1 1-1 0 2 0-1 1zM267 593l-1-1 3-3 0 2-1 0 1 1-2 0 0 1z",243,575,68,70],["M307 597l0-1 3 0 2 2 0-1 0 1 1-1 0 1 5 0 0 2 4 0 0-2 3 1 1 7 1-1 4 1-1 0 1 1-1 1 1 4 5 0-4 8-1 8-6-7 0-2-2 0-3-4-3 0 0-1-3 0 0-1-8 2 0-3-1 1 1 1-1 0 2 1-5 2 0 1-1-1 0 1-4 1 1 1 2-2 0 1 0-1 1 1 1-1 0 1-5 1-1 1 1 1-2-2-1 1 1 0-1 0 0 2-2 1 2 0-1 1 1 1-1 0 1 1-1 0 0 2 1 0-2 1 0 3 0-1-2 0 0 2-3 2 1 0-1 0 1 1-1 0 0 2-3-1-1 2 0 5 1 1-3 1 1 2-1 1 2 0 1 4-1-1-1 1 0-2-1 0 1-1-1 1-2-2-1 2 0-2-3 3-3-3-2 0 1 1-3 1 1 0-1-2 2-2-1-1 3-1-1 0 1-2-3 0 2-3-1 0-1-4 1 0 0-2-2-2 0-2 3 2 3-3 0-3 5-3 0-2-3-2 0-3-1 0 1-1 4 1 4-1 1-3 1 0-1-2 1-4 2 0 0-2 3-3 0-2 2 1 1-3 1 1 8-1 0 1 2-3 2 1z",268,596,68,58],["M189 594l0-1 2 0 0 1 3-1 1 2-3 1 2 0 1-2 2 0-1 1 1-1 1 2 3-4 2 0-1 0 1 0 0 2-1 0 1 0-1 0-1 6 1-1 0 3 1-1-1 2 1-1 2 6 1 1 1-1 0 1 1 0-1-1 0 1 3 0-1 1 1 3-1 0 0 2-5 0 0-1-1 1-1-1 0 1-3 1-1 5-2 1 1 3-1 1 1 1-2 0 1 3 2 1-1 0-1 4-5-3-2 0 0-1-1 4 0-1 0 1 0-1-1 1-2-1-1 1 1 1-3 1 1 3-5 0 1 0-1-1 1 0 0-3-3-3 0-4 2-1-1-1 1 1 1-1 0-2 1 2 1-1-1-1 2-1-1-1 1 1 2-2 0-3-3-1-3 2 1-1-2 0 0-1-2 0-2-2-4 0 0 1-1-1-3 1-1-1-1 1 0-1 3-1 0-1 1 1 1-3 0 1-1-1-1 1 1-2-1 1-1-1 3-1 2-3 1 0 0 2 2 0 0 2 1-1 4 0-1 0 2-1-1 0 1-3-3 1 0 1 0-1-1 1-2-2 4 1 4-5-1-1 1-4 2 0 1-2 3 1 2-2z",163,592,47,48],["M163 617l1-1 1 1 1-1 3 1 0-1 4 0 0 1 6 2-1 1 3-2 3 1 0 3-2 2-1-1 1 1-2 1 1 1-1 1-1-2 0 2-1 1-1-1 1 1-2 1 0 4-3 0-1-3-2 0 1 0 0 2-5 3 3 2 0 3 2 2-7-1-5-5 1-3-6-2 0-4-2-1 1-3 3 3-1-3 0 1 1-1-1 0 1 0-1 0 1 0 0-2 1 0-1-1 1 0-1-1-1 1-2-2 1-1-1-1 2 0 0 2 0-1 1 1 0-2-1 0 0 1 1-1-1 0 1-4 1 2 2-2 2 2-2 2 1 1 1-1-1 1 2 1 1-1z",152,612,32,30],["M147 622l0-1 1 1 0-2 1 0 0 2-1 0 2 0-1 0 1 1 0-1 3 0 0-1-1 5 2 1 0 4 5 1 1 1-1 3 5 5 6 1 0 2-2 0-3 3 1-1 1 0 0 2 1-1 0 1 2 0 2-2 4 1 1 7-1 0-1 3-3 0 1 1-2 2-2-1 1 1-2 0 1-1-2-1 0-2 3-2 0-2-1 0 1-1-1-1-2 0 0 1-2-1-2 2-3 0-1 3-1-1 0 3-3 1 0 2-4 2 2-2 0-2 1 0-1-3 2 0-1 0 1 1 2-4 0 1-1-1 0 2 0-1 0 1-2 0 1-1-2-1 1 0-2-2 1-1-2 0 0 1-2-2-1-5-1 1 0-4 1 1-1-3 2-1-1-1 2-1 1 3 1-1-1 4 1-2 0 1 1-1 2 2-1 0 0 3-1-1 1-1-1 0 0 3 1 0-1 2 1-1 2 2 2-2 0 1 0-1 0 1 4 1-1 0 1 0-2-2 1 0-1-2-1 0 1-5-2-2-3 1-3-3 1 2-2 0 1-1-1 0 1-1-1-1 2 0-1 0 1-1-2 0 0 1-1-1 1-1-1 0 0 2-2 0 1 0-1 1 0-2 0 1 2-1-2-2-1 1 1-1-1-2 0 2-1-2 0 1 0-1-1 1-1-1 0-2 1 0-1-1 1 1-1-1 1 1 0-2 0 1 1-1 0-1 0 1 0-1-1 1-1-1 0-1 1 1-1-3 3 1zM137 569l-1-1 1 1-1 0 1 0-1 1 0 1 1-1-1 1 1 0-1 4-1 0 1 0-1 0 1-1-1 0 1-1-1 0 1 0-1 0 1 0-1 0 1-1-1-1 1 0-2 2 0-1-1 1 1-1-1-1 1 0-1 0 0 2 0-1 0 1 0-1-1 1-1-1 2-1-1 0 0-2 1 0-1-1 2-1 0 1 0-1-1 1-1-1 1 0-1 0 2-2 0-2 1 1 0-2-1 1-1-2 0 1 1-1 1-4 0 1 2 0 2-2-1-1 2 0-1 0 1 1 1-1-1 1 1 0-1 0 1 0-1 0 1 0-1 1 1 0-1 1 1 1-2-1 1 1-1 1 1-1 1 1-1 1 1 0-2 2 1 1-4 3 1 0-1 0 1 2zM112 661l-7-2 0-1 2 2 1-1 0-1-1 1 0-2 1 1-1-1 1 0-1-1 1-1-1 0 0-4 2 0 0 2 1-1 1 0-1 1 1-1 1 1 1-1-1-1 2-1-1 1 1 1-1 0 1 1 1-1-1 1 1-1 0 4 2 2-4-1-1 1 1 3 0-1-1 1zM130 586l0-2 0 1 0-1 0 1-1-1-1 1 1-11 1-1 1 1-1 1 2 0 0-1 1 2 0-2-1 1 1-1-1 0 2 1-1 1 1-1 2 1-2 1 1 0-2 2 1 0-1 4-3 3zM124 649l-1 0 1-4-1 1 1-1-3-3 0 1 1-2 0 1 0-1 0 1 2-1-1 0 0-3 2 1-1-1 1-1-1 0 2-1-1-1 1-3 0 2-1 0 1 0-1 7 1-1 3 0-1 0 1 1-2 2-2-1 1 0-1 0 1 0 0 2-1 0-1 5zM137 632l-2-1 1-1 0 1 0-1 0 1 2 0-1-3 2 1-1 0 1-1-1 0 1 0-1 0 1-6 0 1 3-1 0-1 1 1 1-1-1-1-1 1 0-1 2 0 0 2 0-1-2 2 1 2-2 1 1 1-5 5zM150 605l-1-3-1 1-1-1 1 0-1-1 2 1-1-1 1-4 4 1-2 2 3 1-2 0 0 1 1-1 1 1-3 1-1 2zM119 650l-3-3 1-1 1 0 0 2 1 0-1-2 1 2 0-2 1 0-1 4zM126 628l-2-2 3-1 1 2-2 0 1 0-1 1zM122 648l0-1-2 0 1 0-1-1 0-1 1 1 0-2-1 0 1-1 2 2-1 0 1 1-1 0 0 2zM116 652l-1-4 0 1 1-1 0 2 0-2 2 2-2 2zM138 622l-1 0 1 0 0-4 1 0 0 4-1 0z",105,555,72,107],["M207 631l2 2 0 3 2 1 0 2 2 2-1 1 1 5 3 1-1 1-1-1-2 2 0 3-3 1 1 1-3 2 0 4-4 1 0 6 2 2 0 2 2 1-3 3 0 2 1 0 1 4 1 0-4-1-2 3-3-1-1 2-7 0-4-4-2 2-6 1-2-3 6-6-1 0 0-2 0 1 1-1-1-1 1 0 0-2 3-1 0-3-1 0 1-1-1-1 0 1 1-1-1-1 4-4-1-1-7 2 0-2 4-1 2-2 0-4 1-1-5-5-2 0 1-1-1 1-1-5 4 0-1-3 3-1-1-1 1-1 1 1 2-1 0 1 1-4 0 1 8 3 1 2 2 0 2 2 1-1 0-3-2-2 1 0-1 0 1-2 2 0 0-1 3 1zM176 670l0-1 0 1-4-1 0 2-1 0 1-2-2-1 1 1-1 0 0 2 1-1-1 4-1-1-1 1 0-1-1 2 1 1-1-1-2 2 1 0 0 2 0-1-2 2-1-1 0 2-2-1 1 0 0-2-1 0 1-1-2 1 1 0 0-2 4-1-4-1 1-6 2-2-2-2 1-1 0 1 0-1 0 1 7-1 0 5 0-1 2 0 3-3 2 0 0 1 1-1 0 1 2-2 0 3-2 2 1 1-2 2-1-1zM179 663l-1-4 1 1 1-1 0 4 0-1-1 1z",160,630,56,55],["M224 606l2 0-1 0 1-1 2 2 1-1-1 1 4 4 0 6 0-1-1 1 0 3-3-1 0 2-2 0 0 2 0-1 0 1-4-1 1 5 3 1 2-2 0 1 1-1 0 1 0-1 2 1 0-1 1 2 0-1 0 1 1-1 0 1 1-1 0 1 2 0 0-1 2 1-1-1 2 0-2 1 1 1-3 3 1 0-1 2 4-1-2 3 0-1 0 1 3 1 0-2 0 2 1-1 1 1 0-2 1 0-1 1 1 1-1 1-2-1-1 1 1 1-2 2 2 0 1 2 0-1 1 1 0-1 4 1-1 1-2-1 0 2-1-1 1 0-1 0 0 2 0-1 1 1-3 2 1 1 0-1 1 1 1-1 0 1-3 1 0 1 0-1-1 1-1-1 1 0-1 0 0 2 0-2-1 1 1 2 0-1 0 1-2 0 1-4-3 0 0-1-2 0 0 2-2 2-1-1-6 1 0-3-2-1 0 1-4 1-2-3-2 0 0-2-1 0 1-4-1 0-1-4-2-1 0-3-4-3-3 1-1 2 2 2-1 4-6-4 1-4 1 0-2-1-1-3 2 0-1-1 1 0-1-4 2-1 1-5 3-1 0-1 1 1 0-1 1 1 0-1 0 1 5 0 0-2 1 0-1-3 1-1 1 1 1-1 1 2 7 0-1-1 5-4z",195,605,51,48],["M223 651l0 1 3 0 0-1 4 1 2-2 0-2 2 0 0 1 3 0-1 4 2 0-2 1 1 1-2 0-2 2 0 3-2 1 0-1-1 2 0 3 1-1-1 0 2 2-2 0 0 1-1-1 0 2-1 0 2 0-1-1 1 1-1 1 1 0-2 1 0 2-1 0 1 1-1 0-2 4 1 1-1 0-4 16 1 0-1 0 1 8-1 0 0 4-1 0 1 0-1 1 1 0 0 2-2 1 0 2-1-1 1 0-1 0 0 3-1 0 1 2-1 0 0 3-1 0 0 3-1 0 0-2-3 1 0-3-1 1-2-2 1-8-1-1-2 1-1-2-1 1-2-1 0-4-2-1 1-1-3 0-2-2 1-3 1 0-1 0 0-2-4-1-1-4-3-3 1-1 6 0 1-2 3 1 2-3 0 1 0-1 4 1-1 0 0-2-2-2 0-2 3-3-2-1 0-2-2-2 0-6 4-1 0-4 3-2-1-1 3-1 0-3 2-2 0 1 2-1 1 2 4-1 0-1 2 1 0 2z",190,648,48,74],["M186 681l5 4-1 2 3 2 1 4 4 1 0 2 1 0-1 0-1 3 2 2 3 0-1 1 2 1 0 4 1 1 2-1 1 2 0-1 0 1 1-1 0 1 0-1 2 1-1 8-3-1-3 4 1 3 3 0-2 3 3 0-3 3-2 0-3 5-2 0-2 2-1-1-4 4-1-1-1 2-1 0 1-1-1-3 0 1 5-5-1-3 2-1 0-6-1 0 0-3-3-2 0-5 0 1-1-1-1 1-2-3 4-1 1 1-1 1 1 1-1 0 3 0 1-4 1 0-1-3-2 0 0-1-1 1-1-2-3 1-1 2 1 1-3 3 1 0 0 2-2 1 1 0-1 1 1-1-1 1 1 9 1 2 4 2-2 2 1 2-2 0 0 1-2-1-1 1-1-1 1-1-3-3 0 1 0-1-1 1 0-1-1 1 0-1-5 0 1 0-1 1 0-1-2 0-1 1 1-4 0 1 0-1-2 0 0-1 1 1 0-2-3-3-1 1 2-2 1 0 0 2 0-1 1 1 3-1 1-4 1 0 0-8-3-2-1-3-2 1 0-5 2-2-1-6-1 1 0-2 1 0 0-1-1 1 1-1-1-4 4 0 1 1 0-1 2 0 0-2 2 2 3 0 0-1 3 0 2-2zM183 779l0-1 0 1 0-1-1 1-3-1-2-5 0-3 2 0 2-3 2 0 0 1 2 0 1 2 3 1-1 5-2 2-2 0 0 1-1-1 0 1zM200 758l4-10 1 0 1 3-1 0 0 5-1 1 1 1-1 0 0 4-1 1-1-1-1 3 0 6-4 2-1-1 1-1-1-4 2-1 2-8zM168 686l-2-2 0-3-1 0 2-1-1-1 4 1-1 0 1 3-1 0-1 3zM150 709l-2-2 1 0 0-2 2-2 2 0 0-3 1 2-1 0-1 3-1-1 0 4-1 1zM157 700l-2-2 1-1-2 1 1-2 3 2 1-1 0 2-2 0 0 1zM170 769l-1-2 1 0-2 0 1 0-1-2 0 1 3 0 2 2-3 1zM170 677l1-2 0 1 0-1 2 0-1 2-2 0z",148,675,62,104],["M196 75l1 0-1-3 3 0 4-5 2-6 1 0 0-3-1 0 1-2 2 0-1 1 3 3 2-1 2 8-1 2 1 0-1 1 1 1-4 7-1 0 0 3-3 2-1 3-3 1-6-1 0 4-3 0 2 2 0 2 1 0-1 0 0 2-3 0-1 2-1-1-1 1-1-2-3 1 0-2-1 1 2 4-5 1-1 1 1 3-6 2 1 1-1 0 0 2 1 0-9-2-2 2 0 2-1-1-1 1 5 5 1 5 2 2 2 0-1 0 1 4-3-1 0-2-4-3-2 2 1 2-3 1 0 4-1 0-2 4 0 3-2 1 1 1-2 0 0-1 0 1 2 0 1 4 1 0 1-3 2 0 1 3-4 4-5 2-2 4-3 0-1 2-3-1 1-7-1 1-1-2 2-1-2 0 1-1-1-2 1 0-2 0 1 0-1-3 1 0 0-2 3 1-1-1 2-2-1 1-1-3 2 1 0-2 2-2 3 0-1-1 2 0-1 0 2-1 1-3-2-1 0-4-3-6 0-5 2 2 4-3 2 2 1-3 4-3 0-3 1 1 1-1-1-1 1 1 0-1 3 1 1-2 1 1 2-2 0-2 0 1 3-1 2-4-1-2-2 0-2-2-2 1-2-1-1-2 1-6-2-1 1-4 2 2 1-1 6 0-1 1 4 1 1 1-2 0 0 4-1 0 4 3 6-2 2-3 3 1-3-3 5-5zM161 77l-1-1-2 1-2-1-1-1 1-2 7 1 1 1-3 2zM115 147l0-3-1 0 0-2 1 0-1-1 1-4 1 0 1 1 0 4-1 0 0 4-1 1zM174 124l2-2-1-2 0 1 2-2 1 1 0-2 2-1-1 1 1 0 0 2-3 3-3 1zM184 84l-2-1-1 1-1-3 3-1 1 4zM110 138l-2-2 4-2 1 3-2-2 1 2-2 1zM101 93l0-2 3-1 1 2-4 1zM108 142l-2-2 2-2 1 3-1 1zM165 123l2-1 1 2-1-1-1 1 1 0-3 0 1-1zM167 86l-1-1 1-2 1 1-1 2zM124 140l1-3 1 0-1 3-1 0zM183 78l-1 0 0-2 2 1-1 1zM181 117l-1 0 0-2 1 0 0 2zM104 139l0-2 1 0 0 2-1 0zM104 145l-1 0 1-3 0 3z",101,56,113,100]];
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD776ALX5RGbQ18EiWx09n6E8E2DprwX7Y",
+  authDomain: "oaiso-200bf.firebaseapp.com",
+  projectId: "oaiso-200bf",
+  storageBucket: "oaiso-200bf.firebasestorage.app",
+  messagingSenderId: "1001871885964",
+  appId: "1:1001871885964:web:a3c9b2e91f95e9925a9da9"
+};
+const FB_VER = "10.12.5";
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("load " + src)); document.head.appendChild(s); }); }
+function dateLabel(ds){ const [y,m,d] = ds.split("-").map(Number); const w = "日月火水木金土"[new Date(y, m-1, d).getDay()]; return `${m}月${d}日（${w}）`; }
+const KEY = "horo-data-v1", IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const uid = () => [...crypto.getRandomValues(new Uint8Array(10))].map(x => x.toString(16).padStart(2, "0")).join("");
+const today = () => { const d = new Date(Date.now() - 5 * 3600e3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };  /* 朝5時までは前の日の分にする */
+
+/* ---------- 保存（記録は localStorage、写真は IndexedDB） ---------- */
+const photos = {};
+function findItem(id){ return photos[id] ? {label:photos[id]} : null; }
+function tidyDrink(d){
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(d.day) ? d.day : today(), int = (v, a, b) => Math.min(b, Math.max(a, Math.trunc(+v) || 0));
+  return {id:/^[0-9a-f]{20}$/.test(d.id) ? d.id : uid(), name:String(d.name || "").slice(0, 80), pref:int(d.pref, 0, 47), brewery:String(d.brewery || "").slice(0, 60), day,
+    cups:int(d.cups, 1, 99), place:String(d.place || "").slice(0, 60), memo:String(d.memo || "").slice(0, 500), rate:int(d.rate, 0, 5), at:+d.at || Date.now(), ph:!!d.ph};
+}
+function tidy(o){ o = o || {}; const s = o.settings || {}; return {started:!!o.started, name:String(o.name || "").slice(0, 20), drinks:(Array.isArray(o.drinks) ? o.drinks : []).filter(d => d && d.name).map(tidyDrink), settings:{scanUrl:String(s.scanUrl || ""), scanCode:String(s.scanCode || "")}}; }
+let D; try { D = tidy(JSON.parse(localStorage.getItem(KEY))); } catch(e){ D = tidy(); }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(D)); return true; } catch(e){ toast("保存できませんでした。スマホの空き容量を確かめてください"); return false; } }
+let dbp = null;
+const db = () => dbp || (dbp = new Promise((res, rej) => { const q = indexedDB.open("horo-photos", 1); q.onupgradeneeded = () => q.result.createObjectStore("photo"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }));
+async function photoTx(fn){ const tx = (await db()).transaction("photo", "readwrite"); fn(tx.objectStore("photo")); await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); }); }
+async function loadPhotos(){
+  const st = (await db()).transaction("photo").objectStore("photo");
+  const get = q => new Promise((res, rej) => { q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+  const [k, v] = await Promise.all([get(st.getAllKeys()), get(st.getAll())]); k.forEach((x, i) => { photos[x] = v[i]; });
+}
+
+/* ---------- 銘柄の候補 ---------- */
+let brands = [];  /* [名前, 蔵元, 県番号, 検索用] */
+for (const k of Object.keys(SAKE_DB)) brands.push([k, SAKE_DB[k][1], SAKE_DB[k][0], norm(k)]);
+async function loadBrands(){
+  const r = await fetch("brands.json"); if (!r.ok) return;
+  const own = new Set(brands.map(b => b[3]));
+  for (const [n, b, p] of await r.json()) { const k = norm(n); if (k && !own.has(k)) brands.push([n, b, p, k]); }
+}
+/* 打った名前に銘柄が入っているもの（長い順）、続いて打ちかけの銘柄 */
+function suggest(q){
+  const k = norm(q); if (!k) return {hit:[], more:[]};
+  const head = norm(String(q).trim().split(/\s/)[0]), long = (a, b) => b[3].length - a[3].length;
+  let hit = brands.filter(b => b[3].length > 1 ? k.startsWith(b[3]) : head === b[3]).sort(long);
+  if (!hit.length) hit = brands.filter(b => b[3].length > 1 && b[0] in SAKE_DB && k.includes(b[3])).sort(long);  /* 醸し人九平次 など、銘柄が途中にあるもの */
+  const more = brands.filter(b => b[3] !== k && b[3].startsWith(k));  /* 並びは brands.json のまま（人気の銘柄が先） */
+  return {hit, more};
+}
+/* 同じ名前の銘柄が別の県にもあるときは、自動では決めない */
+function sureOrigin(q){ const {hit} = suggest(q); if (!hit.length) return null; const top = hit.filter(b => b[3] === hit[0][3]); return top.length === 1 ? top[0] : null; }
+
+/* ---------- 集計 ---------- */
+function cardsOf(){
+  const m = new Map();
+  for (const d of [...D.drinks].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.at - b.at)) {
+    const k = norm(d.name); let c = m.get(k);
+    if (!c) m.set(k, c = {key:k, itemId:"", no:m.size + 1, name:d.name, pref:0, brewery:"", cups:0, go:0, firstBiz:d.day, lastBiz:d.day, ids:[]});
+    c.cups += d.cups; c.lastBiz = d.day; c.ids.push(d.id); if (d.pref) c.pref = d.pref; if (d.brewery) c.brewery = d.brewery; if (photos[d.id]) c.itemId = d.id;
+  }
+  const l = [...m.values()]; l.forEach(c => { c.rank = c.cups >= 10 ? 3 : c.cups >= 3 ? 2 : 1; }); return l;
+}
+const fillOf = cards => { const f = {}; for (const c of cards) if (c.pref) f[c.pref] = (f[c.pref] || 0) + 1; return f; };
+
+/* ---------- 画面 ---------- */
+let tab = "map", sel = null, toastT = 0;
+function toast(t){ $("#toastRoot").innerHTML = `<div class="toast">${esc(t)}</div>`; clearTimeout(toastT); toastT = setTimeout(() => { $("#toastRoot").innerHTML = ""; }, 3200); }
+function close(){ $("#sheetRoot").innerHTML = ""; }
+function sheet(html, wire, stay){
+  $("#sheetRoot").innerHTML = `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  const el = $("#sheetRoot .sheet"); $$("[data-x]", el).forEach(b => b.onclick = close);
+  $(".scrim").onclick = e => { if (e.target === e.currentTarget && !stay) close(); }; if (wire) wire(el);
+}
+const standalone = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function draw(){
+  if (!D.started) { welcome(); return; }
+  $("#nav").hidden = false; $$("#nav [data-tab]").forEach(b => { if (b.dataset.tab === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  const cards = cardsOf(), fill = fillOf(cards);
+  ({map:drawMap, cards:drawCards, list:drawList, set:drawSet})[tab](cards, fill);
+}
+const who = () => D.name ? `${D.name}さんの` : "わたしの";
+function drawMap(cards, fill){
+  const here = sel ? cards.filter(c => c.pref === sel) : [], n = Object.keys(fill).length;
+  $("#page").innerHTML = `<h1>${esc(who())}ほろめぐり</h1>
+    <div class="kpis"><div class="kpi main"><span>制覇した都道府県</span><b class="num">${n}<small> / 47</small></b></div><div class="kpi"><span>集めたお酒カード</span><b class="num">${cards.length}枚</b></div></div>
+    <div class="mapwrap">${jpMapSvg(fill, {sel})}</div>
+    <p class="small muted" style="margin:4px 0 0;text-align:center">${sel ? `<b>${esc(prefFull(sel))}</b>：${here.length ? here.map(c => esc(c.name)).join("、") : "まだ飲んでいません"}` : cards.length ? "県を押すと、そこのお酒が見られます。" : "下の「飲んだ ＋」から、最初の1杯を記録しましょう。"}</p>
+    ${here.length ? `<div class="cards" style="margin-top:12px">${here.map(c => sakeCard(c)).join("")}</div>` : ""}`;
+  $$(".jpmap path").forEach(p => p.onclick = () => { const k = +p.dataset.pref; sel = k === sel ? null : k; draw(); });
+  wireCards(cards);
+}
+function wireCards(cards){ $$("#page [data-card]").forEach(b => b.onclick = () => openCard(cards.find(c => c.key === b.dataset.card))); }
+function drawCards(cards){
+  $("#page").innerHTML = `<h1>お酒カード</h1>${cards.length ? `<div class="cards">${cards.map(c => sakeCard(c)).join("")}</div>` : `<div class="empty-note">飲んだお酒を記録すると、ここにカードがたまります。</div>`}
+    <p class="small muted">3杯で「なじみ」、10杯で「殿堂入り」になります。</p>`;
+  wireCards(cards);
+}
+function drawList(){
+  const l = [...D.drinks].sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : b.at - a.at);
+  $("#page").innerHTML = `<h1>記録</h1>${l.length ? `<div class="list">${l.map(d => `<button data-id="${d.id}"><span class="rec">${photos[d.id] ? `<img class="th" src="${esc(photos[d.id])}" alt="">` : `<span class="th">${esc(PREFS[d.pref] || "")}</span>`}<span class="grow"><b>${esc(d.name)}</b><br><span class="small muted">${esc([dateLabel(d.day), d.cups + "杯", d.place, d.rate ? "★".repeat(d.rate) : ""].filter(Boolean).join("・"))}</span>${d.pref ? "" : `<br><span class="small" style="color:var(--warn)">産地を入れると地図に入ります</span>`}</span></span></button>`).join("")}</div>` : `<div class="empty-note">まだ記録がありません。</div>`}`;
+  $$("#page [data-id]").forEach(b => b.onclick = () => edit(D.drinks.find(d => d.id === b.dataset.id)));
+}
+function openCard(c){
+  if (!c) return;
+  sheet(`${bigCard(c, D.name)}<div class="acts"><button class="btn" data-x>閉じる</button><button class="btn pri" data-more>もう一度飲んだ</button></div>`, el => {
+    if (!D.name) $(".bc-owner", el).remove();
+    $("[data-more]", el).onclick = () => edit(null, {name:c.name, pref:c.pref, brewery:c.brewery});
+  });
+}
+
+/* ---------- 写真 ---------- */
+function readPhoto(file, draw){
+  return new Promise((res, rej) => { const url = URL.createObjectURL(file), img = new Image(); img.onload = () => { try { res(draw(img)); } catch(e){ rej(e); } URL.revokeObjectURL(url); }; img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("photo")); }; img.src = url; });
+}
+function jpeg(img, W, H, sx, sy, sw, sh, q){ const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, W, H); return cv.toDataURL("image/jpeg", q); }
+const shrink = file => readPhoto(file, img => {
+  const W = 450, H = 630, r = W / H; let sw = img.naturalWidth, sh = img.naturalHeight, sx = 0, sy = 0;
+  if (sw / sh > r) { const w = sh * r; sx = (sw - w) / 2; sw = w; } else { const h = sw / r; sy = (sh - h) / 2; sh = h; }
+  return jpeg(img, W, H, sx, sy, sw, sh, .78);
+});
+const scanReady = () => !!(D.settings.scanUrl && D.settings.scanCode);
+const SCAN_ERR = {code:"読み取り用の合言葉が違います", setup:"読み取りの設定がまだ終わっていません", credit:"読み取りの残高がなくなりました", busy:"混み合っています", net:"つながりません"};
+async function scan(file){
+  const data = await readPhoto(file, img => { const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight)), w = img.naturalWidth, h = img.naturalHeight; return jpeg(img, Math.round(w * k), Math.round(h * k), 0, 0, w, h, .8).split(",")[1]; });
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 60000);
+  try {
+    let r; try { r = await fetch(D.settings.scanUrl, {method:"POST", headers:{"content-type":"application/json", "x-staff-code":D.settings.scanCode}, body:JSON.stringify({images:[data]}), signal:ac.signal}); } catch(e){ throw new Error("net"); }
+    const v = await r.json().catch(() => ({})); if (!r.ok) throw new Error(v.error || "failed"); return v;
+  } finally { clearTimeout(t); }
+}
+
+/* ---------- 記録する・直す ---------- */
+let lastPlace = "";
+function edit(old, preset){
+  const d = old ? {...old} : {id:uid(), name:"", pref:0, brewery:"", day:today(), cups:1, place:lastPlace, memo:"", rate:0, at:Date.now(), ph:false, ...preset};
+  let photo = old && photos[old.id] || "", auto = {pref:0, brewery:""}, busy = 0;
+  sheet(`<h2>${old ? "記録を直す" : "飲んだお酒を記録"}</h2>
+    <label class="shot" for="fP" id="fPB"></label><input type="file" id="fP" accept="image/*" hidden>
+    <p class="small muted" id="fS" role="status" style="margin:6px 0 0"></p>
+    <div class="field"><label for="fN">お酒の名前</label><input id="fN" value="${esc(d.name)}" placeholder="例：獺祭 純米大吟醸45" autocomplete="off"></div>
+    <div class="sug" id="fSug" hidden></div>
+    <p class="small muted" style="margin:4px 0 0">多くの銘柄は、産地と蔵元が自動で入ります。<a href="https://sakenowa.com" target="_blank" rel="noopener" style="color:inherit">さけのわデータを利用しています</a></p>
+    <div class="two"><div class="field"><label for="fPr">産地</label><select id="fPr"><option value="0">わからない</option>${PREFS.map((p, i) => i ? `<option value="${i}">${prefFull(i)}</option>` : "").join("")}</select></div>
+      <div class="field"><label for="fB">蔵元</label><input id="fB" value="${esc(d.brewery)}" autocomplete="off"></div></div>
+    <div class="two"><div class="field"><label for="fD">飲んだ日</label><input id="fD" type="date" value="${d.day}" max="${today() > d.day ? today() : d.day}"></div>
+      <div class="field"><label for="fL">飲んだ所</label><input id="fL" value="${esc(d.place)}" placeholder="お店の名前・家など"></div></div>
+    <div class="field"><label>何杯</label><div class="step"><button class="btn" type="button" data-c="-1" aria-label="減らす">−</button><b class="num" id="fC"></b><button class="btn" type="button" data-c="1" aria-label="増やす">＋</button></div></div>
+    <div class="field"><label>気に入り度</label><div class="stars">${[1,2,3,4,5].map(i => `<button type="button" data-r="${i}" aria-label="星${i}つ">★</button>`).join("")}</div></div>
+    <div class="field"><label for="fM">ひとこと</label><textarea id="fM" rows="2" placeholder="例：辛口ですっきり">${esc(d.memo)}</textarea></div>
+    <div class="acts">${old ? `<button class="btn danger" data-del>消す</button>` : ""}<button class="btn" data-x>やめる</button><button class="btn pri" data-ok>保存</button></div>`, el => {
+    const N = $("#fN", el), P = $("#fPr", el), B = $("#fB", el), S = $("#fS", el), ok = $("[data-ok]", el);
+    P.value = String(d.pref);
+    const showPhoto = () => { $("#fPB", el).innerHTML = photo ? `<img src="${esc(photo)}" alt="ラベルの写真"><span class="small muted">押すと撮り直せます</span>` : `<span>ラベルを撮る・写真を選ぶ</span><span class="small muted">写真なしでも記録できます</span>`; };
+    const paint = () => { $("#fC", el).textContent = d.cups + "杯"; $$("[data-r]", el).forEach(b => b.classList.toggle("on", +b.dataset.r <= d.rate)); };
+    /* 手で入れた産地と蔵元は上書きしない */
+    const put = (p, b) => { if (+P.value === 0 || +P.value === auto.pref) P.value = String(auto.pref = p); if (!B.value || B.value === auto.brewery) B.value = auto.brewery = b; };
+    const guess = () => {
+      const {hit, more} = suggest(N.value), s = sureOrigin(N.value); if (s) put(s[2], s[1]); else put(0, "");
+      const same = hit.length && !s ? hit.filter(b => b[3] === hit[0][3]) : [], l = [...same, ...more].slice(0, 6), box = $("#fSug", el);
+      box.hidden = !l.length; box.innerHTML = l.map((b, i) => `<button type="button" data-i="${i}">${esc(b[0])}<small>${esc([prefFull(b[2]), b[1]].filter(Boolean).join("・"))}</small></button>`).join("");
+      $$("button", box).forEach(x => x.onclick = () => { const b = l[+x.dataset.i]; if (!same.includes(b)) N.value = b[0]; put(b[2], b[1]); box.hidden = true; });
+    };
+    showPhoto(); paint(); N.oninput = guess;
+    $("#fP", el).onchange = async e => {
+      const f = e.target.files[0]; e.target.value = ""; if (!f) return; const my = ++busy; ok.disabled = true; S.style.color = ""; S.textContent = "";
+      try { const p = await shrink(f); if (my === busy) { photo = p; showPhoto(); } } catch(x){ S.style.color = "var(--warn)"; S.textContent = "この写真は読み込めません。撮り直してください"; }
+      ok.disabled = false; if (!photo) return;
+      if (!scanReady()) { if (!N.value) S.textContent = "ラベルを見ながら、お酒の名前を入れてください。"; return; }
+      S.textContent = "ラベルを読み取っています…（10秒ほどかかることがあります）";
+      try {
+        const v = await scan(f); if (my !== busy || !el.isConnected) return;
+        if (!v.name) { S.textContent = "ラベルを読めませんでした。近づけて撮り直すか、名前を入れてください"; return; }
+        if (!N.value) { N.value = v.name; guess(); $("#fSug", el).hidden = true; } if (v.pref) put(v.pref, v.brewery || B.value);
+        S.textContent = (v.unsure || []).length ? "読み取りました。自信のない所があるので、名前と産地を確かめてください" : "読み取りました。合っているか確かめてください";
+      } catch(x){ if (my === busy && el.isConnected) { S.style.color = "var(--warn)"; S.textContent = `${SCAN_ERR[x.message] || "読み取れませんでした"}。名前を手で入れてください`; } }
+    };
+    $$("[data-c]", el).forEach(b => b.onclick = () => { d.cups = Math.min(99, Math.max(1, d.cups + +b.dataset.c)); paint(); });
+    $$("[data-r]", el).forEach(b => b.onclick = () => { d.rate = d.rate === +b.dataset.r ? 0 : +b.dataset.r; paint(); });
+    if (old) $("[data-del]", el).onclick = () => sheet(`<h2>この記録を消しますか？</h2><p>${esc(old.name)}（${dateLabel(old.day)}）の記録と写真を消します。元に戻せません。</p><div class="acts"><button class="btn" data-x>やめる</button><button class="btn danger" data-ok>消す</button></div>`, e2 => {
+      $("[data-ok]", e2).onclick = () => { D.drinks = D.drinks.filter(x => x.id !== old.id); save(); delete photos[old.id]; photoTx(s => s.delete(old.id)).catch(e => console.error(e)); close(); draw(); toast("消しました"); }; });
+    ok.onclick = async () => {
+      const name = N.value.trim(); if (!name) { toast("お酒の名前を入れてください"); N.focus(); return; }
+      ok.disabled = true; busy++;
+      const before = cardsOf(), had = fillOf(before), known = before.some(c => c.key === norm(name));
+      Object.assign(d, {name, pref:+P.value, brewery:B.value.trim(), day:$("#fD", el).value || today(), place:$("#fL", el).value.trim(), memo:$("#fM", el).value.trim()});
+      if (photo && photo !== photos[d.id]) {
+        try { await photoTx(s => s.put(photo, d.id)); photos[d.id] = photo; d.ph = true; }
+        catch(e){ console.error(e); ok.disabled = false; toast("写真を保存できませんでした。スマホの空き容量を確かめてください"); return; }
+      }
+      const prev = D.drinks, rec = tidyDrink(d); D.drinks = old ? prev.map(x => x.id === old.id ? rec : x) : [...prev, rec];
+      if (!save()) { D.drinks = prev; ok.disabled = false; return; }
+      if (!old) lastPlace = rec.place;
+      close(); const now = cardsOf(), fill = fillOf(now);
+      if (rec.pref && !had[rec.pref]) { tab = "map"; sel = rec.pref; draw(); win(rec, Object.keys(fill).length); }
+      else { draw(); toast(old ? "直しました" : known ? "記録しました" : "新しいお酒カードが増えました"); }
+      window.scrollTo(0, 0);
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    };
+  }, true);
+}
+function win(d, n){
+  sheet(`<div class="win"><div class="bigp">${prefShape(d.pref)}</div><h2>${esc(prefFull(d.pref))}を制覇！</h2><p>${esc(d.name)}で、日本地図の${n}か所目が塗れました。${n >= 47 ? "全国制覇です！" : `あと${47 - n}か所です。`}</p><div class="acts"><button class="btn pri" data-x>地図を見る</button></div></div>`);
+}
+
+/* ---------- 設定 ---------- */
+const appUrl = () => new URL("./", location.href.split(/[?#]/)[0]).href;
+function drawSet(){
+  $("#page").innerHTML = `<h1>設定</h1>
+    <div class="field"><label for="sN">呼び名（地図とカードに出ます）</label><input id="sN" maxlength="20" value="${esc(D.name)}" placeholder="例：ゆう"></div>
+    <h3>友だちに教える</h3><p class="small muted">友だちは自分のスマホで、自分の地図を作れます。あなたの記録は渡りません。</p><button class="btn pri" id="sQ">QRを見せる</button>
+    <h3>記録の控え</h3><p class="small muted">記録と写真はこのスマホの中だけにあります。スマホを替える前や、ときどき、控えを保存してください。</p>
+    <div class="row"><button class="btn" id="sE">控えを保存</button><label class="btn" for="sI" style="display:inline-flex;align-items:center">控えから戻す</label><input type="file" id="sI" accept=".json,application/json" hidden></div>
+    <h3>AIのラベル読み取り</h3><p class="small muted">${scanReady() ? "使えます。ラベルを撮ると、名前と産地が入ります。" : "読み取りの準備ができたら、URLと合言葉を入れると使えます。入れなくても記録はできます。"}</p>
+    <div class="field"><label for="sU">読み取りのURL</label><input id="sU" type="url" value="${esc(D.settings.scanUrl)}" placeholder="https://….workers.dev" autocomplete="off"></div>
+    <div class="field"><label for="sC">読み取り用の合言葉</label><input id="sC" value="${esc(D.settings.scanCode)}" autocomplete="off" autocapitalize="characters"></div>
+    ${standalone() ? "" : `<h3>ホーム画面に入れる</h3>${howTo()}`}
+    <p class="small muted" style="margin-top:28px">20歳未満の飲酒は法律で禁止されています。お酒は適量を楽しみましょう。<br>銘柄の情報に<a href="https://sakenowa.com" target="_blank" rel="noopener" style="color:inherit">さけのわデータを利用しています</a>。</p>`;
+  $("#sN").onchange = e => { D.name = e.target.value.trim(); save(); toast("保存しました"); };
+  const sc = () => { const u = $("#sU").value.trim(), c = $("#sC").value.trim(); if (u && !/^https:\/\//.test(u)) { toast("URLは https:// から始まるものを入れてください"); return; } D.settings = {scanUrl:u, scanCode:c}; if (save()) toast("保存しました"); };
+  $("#sU").onchange = sc; $("#sC").onchange = sc;
+  $("#sQ").onclick = showQr; $("#sE").onclick = backup; $("#sI").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) restore(f); };
+}
+async function showQr(){
+  try { if (!window.qrcode) await loadScript("../qrcode.js"); } catch(e){ toast("電波のある所で開き直してください"); return; }
+  const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make();
+  sheet(`<h2>友だちのスマホで読み取る</h2><div class="qrbox" style="background:#fff;padding:16px;border-radius:12px;max-width:280px;margin:0 auto">${q.createSvgTag({cellSize:4, margin:0, scalable:true})}</div><p class="small muted" style="text-align:center">スマホのカメラで読み取ると、ほろめぐりが開きます。</p><div class="acts"><button class="btn" data-link>リンクを送る</button><button class="btn pri" data-x>閉じる</button></div>`, el => {
+    $("[data-link]", el).onclick = async () => { try { if (navigator.share) await navigator.share({title:"ほろめぐり", url:appUrl()}); else { await navigator.clipboard.writeText(appUrl()); toast("リンクをコピーしました"); } } catch(e){ if (e.name !== "AbortError") toast("送れませんでした"); } };
+  });
+}
+async function backup(){
+  const ph = {}; for (const d of D.drinks) if (photos[d.id]) ph[d.id] = photos[d.id];
+  const name = `ほろめぐり_${today()}.json`, file = new File([JSON.stringify({app:"horo", v:1, name:D.name, drinks:D.drinks, photos:ph})], name, {type:"application/json"});
+  try { if (isIOS && navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file]}); return; } } catch(e){ if (e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+async function restore(f){
+  let o; try { o = JSON.parse(await f.text()); if (o.app !== "horo" || !Array.isArray(o.drinks)) throw 0; } catch(e){ toast("ほろめぐりの控えではないようです"); return; }
+  const have = new Set(D.drinks.map(d => d.id)), add = tidy(o).drinks.filter(d => !have.has(d.id)), ph = add.filter(d => o.photos && typeof o.photos[d.id] === "string" && IMG.test(o.photos[d.id]));
+  sheet(`<h2>控えから戻しますか？</h2><p>控えにある${o.drinks.length}件のうち、このスマホにない${add.length}件を足します。今ある記録は消えません。</p><div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok ${add.length ? "" : "disabled"}>戻す</button></div>`, el => {
+    $("[data-ok]", el).onclick = async () => {
+      try { await photoTx(s => ph.forEach(d => s.put(o.photos[d.id], d.id))); } catch(e){ toast("写真を保存できませんでした"); return; }
+      ph.forEach(d => { photos[d.id] = o.photos[d.id]; }); const prev = D.drinks; D.drinks = [...prev, ...add]; if (!D.name) D.name = tidy(o).name;
+      if (!save()) { D.drinks = prev; return; } close(); tab = "map"; draw(); toast(`${add.length}件を戻しました`);
+    };
+  });
+}
+
+/* ---------- はじめて開いたとき ---------- */
+let ask = null; window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); ask = e; const b = $("#inst"); if (b) b.hidden = false; });
+document.addEventListener("click", async e => { if (e.target.id !== "inst" || !ask) return; const a = ask; ask = null; e.target.hidden = true; a.prompt(); });
+function howTo(){
+  return isIOS ? `<ol class="steps"><li>Safariの共有ボタン（四角から矢印が出ている印）を押します。見当たらなければ「…」の中にあります。</li><li>「ホーム画面に追加」を押します。</li><li>ホーム画面にできた「ほろめぐり」から開きます。</li></ol>`
+    : `<button class="btn" id="inst" ${ask ? "" : "hidden"}>ホーム画面に入れる</button><p class="small muted">ボタンが出ないときは、ブラウザのメニューから「ホーム画面に追加」を押してください。</p>`;
+}
+function welcome(){
+  $("#nav").hidden = true;
+  $("#page").innerHTML = `<h1>ほろめぐり</h1><p>飲んだ日本酒のラベルを撮って残すと、そのお酒の産地が日本地図に塗られていきます。</p>
+    <div class="mapwrap">${jpMapSvg({2:1, 5:2, 15:3, 20:1, 29:2, 35:3, 41:1})}</div>
+    ${standalone() ? "" : `<h3>先にホーム画面へ入れてください</h3>${howTo()}${isIOS ? `<p class="small" style="color:var(--warn)">iPhoneでは、Safariで付けた記録はホーム画面のアプリに引き継がれません。先に追加してから始めてください。</p>` : ""}`}
+    <div class="field"><label for="wN">呼び名（なくても大丈夫です）</label><input id="wN" maxlength="20" placeholder="例：ゆう"></div>
+    <div class="acts" style="margin-top:16px"><button class="btn ${isIOS && !standalone() ? "" : "pri"}" id="wGo" style="width:100%">${isIOS && !standalone() ? "このままSafariで使う" : "20歳以上です。はじめる"}</button></div>
+    <p class="small muted">20歳未満の方は使えません。記録と写真は、このスマホの中だけに保存されます。</p>`;
+  $("#wGo").onclick = () => { D.name = $("#wN").value.trim(); D.started = true; if (save()) { draw(); window.scrollTo(0, 0); } };
+}
+$$("#nav [data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; sel = null; draw(); window.scrollTo(0, 0); });
+$("#add").onclick = () => edit();
+document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+/* 別のタブで記録が増えたら読み直す */
+window.addEventListener("storage", e => { if (e.key === KEY && e.newValue) { try { D = tidy(JSON.parse(e.newValue)); } catch(x){ return; } loadPhotos().catch(() => {}).then(() => { if (!$("#sheetRoot").innerHTML) draw(); }); } });
+draw();
+loadPhotos().then(draw, e => { console.error(e); if (D.started) toast("写真を読み込めませんでした"); });
+loadBrands().catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body></html>

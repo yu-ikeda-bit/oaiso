@@ -1,0 +1,17 @@
+{
+  "name": "ほろめぐり",
+  "short_name": "ほろめぐり",
+  "description": "飲んだ日本酒を記録して、日本地図を塗りつぶすアプリ",
+  "lang": "ja",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f4f1",
+  "theme_color": "#24466e",
+  "icons": [
+    {"src": "../icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "../icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "../icon.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}

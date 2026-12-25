@@ -24,4 +24,7 @@ css = re.search(r'<style>(.*?)</style>', frag, re.S).group(1)
 shared = '\n'.join(re.findall(r'/\*@card\*/(.*?)/\*@end\*/', frag, re.S))
 card = (root/'src/card.html').read_text()
 (root/'card.html').write_text(card.replace('/*@css*/', css).replace('/*@shared*/', shared))
+# お客さんが自分で記録するアプリ：同じ部品を使い、horo/ に置く
+horo = (root/'src/horo.html').read_text()
+(root/'horo/index.html').write_text(horo.replace('/*@css*/', css).replace('/*@shared*/', shared))
 print('ok')
