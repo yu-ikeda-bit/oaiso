@@ -4,7 +4,9 @@
 
    設定する値（Variables and Secrets）
      ANTHROPIC_API_KEY … Claude Console の APIキー（Secret）
+     GUEST_CODE        … お客さん用ほろめぐり（horo/）に入れる読み取り用の合言葉。20文字以上（Secret）
      STAFF_CODE        … お店のアプリに入れる読み取り用の合言葉。20文字以上（Secret）
+                         使う方だけでよい。別々にしておくと、片方だけ止められる
      MODEL             … 使うモデルを変えたいときだけ */
 const ORIGIN = "https://yu-ikeda-bit.github.io";
 const MAX_IMAGE = 1500000; // 1枚あたりの base64 の文字数
@@ -45,8 +47,10 @@ export default {
     if (req.headers.get("origin") !== ORIGIN) return reply(403, {error: "origin"});
     if (req.method === "OPTIONS") return reply(204);
     if (req.method !== "POST") return reply(405, {error: "method"});
-    if (!env.ANTHROPIC_API_KEY || !env.STAFF_CODE || env.STAFF_CODE.length < 20) return reply(500, {error: "setup"});
-    if (!await sameCode(req.headers.get("x-staff-code") || "", env.STAFF_CODE)) return reply(401, {error: "code"});
+    const codes = [env.STAFF_CODE, env.GUEST_CODE].map(c => (c || "").trim()).filter(c => c.length >= 20);
+    if (!env.ANTHROPIC_API_KEY || !codes.length) return reply(500, {error: "setup"});
+    const given = req.headers.get("x-staff-code") || "";
+    if (!(await Promise.all(codes.map(c => sameCode(given, c)))).includes(true)) return reply(401, {error: "code"});
     if (+req.headers.get("content-length") > MAX_IMAGE * 2 + 1000) return reply(413, {error: "image"});
 
     let images;
@@ -57,7 +61,7 @@ export default {
     try {
       res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
-        headers: {"content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2026-10-21", "anthropic-beta": "server-side-fallback-2026-07-01"},
+        headers: {"content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY.trim(), "anthropic-version": "2026-10-21", "anthropic-beta": "server-side-fallback-2026-07-01"},
         body: JSON.stringify({
           model: env.MODEL || "claude-opus-5-6",
           max_tokens: 4000,

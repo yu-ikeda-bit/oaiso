@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="ほろめぐり">
 <title>ほろめぐり</title>
 <link rel="manifest" href="manifest.webmanifest">
+<script>/* iPhone はホーム画面に入れると Safari の保存内容を引き継がない。読み取りの設定が付いたリンクは、そのままの形で追加されるように manifest を外す */
+if (/^#r=/.test(location.hash) && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))) document.querySelector('link[rel="manifest"]').remove();</script>
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -441,6 +443,13 @@ function tidyDrink(d){
 function tidy(o){ o = o || {}; const s = o.settings || {}; return {started:!!o.started, name:String(o.name || "").slice(0, 20), drinks:(Array.isArray(o.drinks) ? o.drinks : []).filter(d => d && d.name).map(tidyDrink), settings:{scanUrl:String(s.scanUrl || ""), scanCode:String(s.scanCode || "")}}; }
 let D; try { D = tidy(JSON.parse(localStorage.getItem(KEY))); } catch(e){ D = tidy(); }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(D)); return true; } catch(e){ toast("保存できませんでした。スマホの空き容量を確かめてください"); return false; } }
+/* 読み取りの設定が付いたリンク：#r=<Workerの名前>|<合言葉>。送り先は workers.dev だけ */
+function readLink(t){
+  const m = String(t).match(/#r=([^\s]+)/); if (!m) return null; let v; try { v = decodeURIComponent(m[1]); } catch(e){ return null; }
+  const x = v.match(/^([a-z0-9.-]+\.workers\.dev)\|([0-9A-Za-z-]{20,64})$/); return x ? {scanUrl:`https://${x[1]}/`, scanCode:x[2]} : null;
+}
+const linkOf = s => { let h; try { h = new URL(s.scanUrl).hostname; } catch(e){ return ""; } return "#r=" + encodeURIComponent(`${h}|${s.scanCode}`); };
+function takeLink(){ const s = readLink(location.hash); if (s && !D.settings.scanUrl) { D.settings = s; save(); } }
 let dbp = null;
 const db = () => dbp || (dbp = new Promise((res, rej) => { const q = indexedDB.open("horo-photos", 1); q.onupgradeneeded = () => q.result.createObjectStore("photo"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }));
 async function photoTx(fn){ const tx = (await db()).transaction("photo", "readwrite"); fn(tx.objectStore("photo")); await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); }); }
@@ -550,14 +559,47 @@ async function scan(file){
   } finally { clearTimeout(t); }
 }
 
+/* ---------- 「ラベル読み取り」ページでコピーした内容 ---------- */
+function readLabels(t){
+  let o; try { o = JSON.parse(String(t).trim()); } catch(e){ return null; }
+  if (!o || o.oaisoLabels !== 1 || !Array.isArray(o.items)) return null;
+  const s = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "";
+  const l = o.items.slice(0, 50).filter(x => x && s(x.name, 80)).map(x => ({name:s(x.name, 80), brewery:s(x.brewery, 60), pref:x.pref >= 1 && x.pref <= 47 ? Math.trunc(x.pref) : 0, photo:typeof x.photo === "string" && x.photo.length < 1e6 && IMG.test(x.photo) ? x.photo : ""}));
+  return l.length ? l : null;
+}
+const NOT_LABELS = "読み取った内容が見つかりません。「ラベル読み取り」でコピーしてから、もう一度押してください";
+async function askLabels(got){
+  let t = ""; try { t = await navigator.clipboard.readText(); } catch(e){ t = null; }
+  if (t !== null) { const l = readLabels(t); if (l) got(l); else toast(NOT_LABELS); return; }
+  sheet(`<h2>読み取った内容を貼る</h2><p class="small muted">下の欄を長押しして「ペースト」を押してください。</p><div class="field"><textarea id="pT" rows="4" aria-label="読み取った内容"></textarea></div><div class="acts"><button class="btn" data-x>やめる</button></div>`, el => {
+    $("#pT", el).oninput = e => { const l = readLabels(e.target.value); if (l) got(l); else toast(NOT_LABELS); }; }, true);
+}
+/* 1本なら記録の画面に入れる。何本もあれば、確かめてからまとめて記録する */
+function useLabels(l){
+  l = l.map(x => { const g = x.pref ? null : sureOrigin(x.name); return g ? {...x, pref:g[2], brewery:x.brewery || g[1]} : x; });
+  if (l.length === 1) { const {photo, ...x} = l[0]; edit(null, x, photo); return; }
+  sheet(`<h2>${l.length}本をまとめて記録</h2><div class="list">${l.map(x => `<div class="rec" style="padding:8px 12px">${x.photo ? `<img class="th" src="${esc(x.photo)}" alt="">` : `<span class="th"></span>`}<span class="grow"><b>${esc(x.name)}</b><br><span class="small muted">${esc([prefFull(x.pref) || "産地なし", x.brewery].filter(Boolean).join("・"))}</span></span></div>`).join("")}</div>
+    <div class="field"><label for="mL">飲んだ所</label><input id="mL" value="${esc(lastPlace)}" placeholder="お店の名前・家など"></div><p class="small muted">今日の分として1杯ずつ記録します。後から「記録」で直せます。</p>
+    <div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok>全部記録する</button></div>`, el => {
+    $("[data-ok]", el).onclick = async e => {
+      e.target.disabled = true; lastPlace = $("#mL", el).value.trim(); const had = Object.keys(fillOf(cardsOf())).length;
+      const add = l.map((x, i) => [tidyDrink({...x, id:uid(), day:today(), cups:1, place:lastPlace, at:Date.now() + i, ph:!!x.photo}), x.photo]);
+      try { await photoTx(s => add.forEach(([d, p]) => p && s.put(p, d.id))); } catch(x){ e.target.disabled = false; toast("写真を保存できませんでした。スマホの空き容量を確かめてください"); return; }
+      const prev = D.drinks; D.drinks = [...prev, ...add.map(a => a[0])]; if (!save()) { D.drinks = prev; e.target.disabled = false; return; }
+      add.forEach(([d, p]) => { if (p) photos[d.id] = p; }); close(); tab = "map"; sel = null; draw(); window.scrollTo(0, 0);
+      const n = Object.keys(fillOf(cardsOf())).length; toast(`${l.length}本を記録しました${n > had ? `。${n - had}か所が新しく塗れました` : ""}`);
+    }; }, true);
+}
+
 /* ---------- 記録する・直す ---------- */
 let lastPlace = "";
-function edit(old, preset){
+function edit(old, preset, shot){
   const d = old ? {...old} : {id:uid(), name:"", pref:0, brewery:"", day:today(), cups:1, place:lastPlace, memo:"", rate:0, at:Date.now(), ph:false, ...preset};
-  let photo = old && photos[old.id] || "", auto = {pref:0, brewery:""}, busy = 0;
+  let photo = shot || old && photos[old.id] || "", auto = {pref:0, brewery:""}, busy = 0;
   sheet(`<h2>${old ? "記録を直す" : "飲んだお酒を記録"}</h2>
     <label class="shot" for="fP" id="fPB"></label><input type="file" id="fP" accept="image/*" hidden>
-    <p class="small muted" id="fS" role="status" style="margin:6px 0 0"></p>
+    <p class="small muted" id="fS" role="status" style="margin:6px 0 0">${scanReady() ? "撮ると、名前と産地が自動で入ります。写真は読み取りのためAI（Claude）に送られます。" : ""}</p>
+    ${old || shot ? "" : `<div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="fV">「ラベル読み取り」の結果を貼る</button></div>`}
     <div class="field"><label for="fN">お酒の名前</label><input id="fN" value="${esc(d.name)}" placeholder="例：獺祭 純米大吟醸45" autocomplete="off"></div>
     <div class="sug" id="fSug" hidden></div>
     <p class="small muted" style="margin:4px 0 0">多くの銘柄は、産地と蔵元が自動で入ります。<a href="https://sakenowa.com" target="_blank" rel="noopener" style="color:inherit">さけのわデータを利用しています</a></p>
@@ -582,6 +624,9 @@ function edit(old, preset){
       $$("button", box).forEach(x => x.onclick = () => { const b = l[+x.dataset.i]; if (!same.includes(b)) N.value = b[0]; put(b[2], b[1]); box.hidden = true; });
     };
     showPhoto(); paint(); N.oninput = guess;
+    if (shot) S.textContent = "読み取った内容を入れました。合っているか確かめて、保存してください";
+    if ($("#fV", el)) $("#fV", el).onclick = () => askLabels(useLabels);
+    N.addEventListener("paste", e => { const l = !old && e.clipboardData && readLabels(e.clipboardData.getData("text")); if (l) { e.preventDefault(); useLabels(l); } });
     $("#fP", el).onchange = async e => {
       const f = e.target.files[0]; e.target.value = ""; if (!f) return; const my = ++busy; ok.disabled = true; S.style.color = ""; S.textContent = "";
       try { const p = await shrink(f); if (my === busy) { photo = p; showPhoto(); } } catch(x){ S.style.color = "var(--warn)"; S.textContent = "この写真は読み込めません。撮り直してください"; }
@@ -631,21 +676,31 @@ function drawSet(){
     <h3>友だちに教える</h3><p class="small muted">友だちは自分のスマホで、自分の地図を作れます。あなたの記録は渡りません。</p><button class="btn pri" id="sQ">QRを見せる</button>
     <h3>記録の控え</h3><p class="small muted">記録と写真はこのスマホの中だけにあります。スマホを替える前や、ときどき、控えを保存してください。</p>
     <div class="row"><button class="btn" id="sE">控えを保存</button><label class="btn" for="sI" style="display:inline-flex;align-items:center">控えから戻す</label><input type="file" id="sI" accept=".json,application/json" hidden></div>
-    <h3>AIのラベル読み取り</h3><p class="small muted">${scanReady() ? "使えます。ラベルを撮ると、名前と産地が入ります。" : "読み取りの準備ができたら、URLと合言葉を入れると使えます。入れなくても記録はできます。"}</p>
-    <div class="field"><label for="sU">読み取りのURL</label><input id="sU" type="url" value="${esc(D.settings.scanUrl)}" placeholder="https://….workers.dev" autocomplete="off"></div>
-    <div class="field"><label for="sC">読み取り用の合言葉</label><input id="sC" value="${esc(D.settings.scanCode)}" autocomplete="off" autocapitalize="characters"></div>
+    <h3>AIのラベル読み取り</h3><p class="small muted">${scanReady() ? "使えます。ラベルを撮ると、名前と産地が自動で入ります。" : "まだ使えません。読み取り付きのリンクをもらったら、下に貼ってください。"}</p>
+    ${scanReady() ? "" : `<div class="field"><label for="sL">読み取り付きのリンク</label><input id="sL" type="text" placeholder="ここに貼る" autocomplete="off" autocapitalize="none"></div>`}
+    <details style="margin-top:12px"><summary class="small">読み取りを自分で用意する方の設定</summary>
+      <div class="field"><label for="sC">合言葉（Cloudflare の GUEST_CODE と同じもの）</label><input id="sC" value="${esc(D.settings.scanCode)}" autocomplete="off" autocapitalize="none"></div>
+      <div class="row" style="margin-top:8px"><button class="btn sm" id="sG">${D.settings.scanCode ? "合言葉をコピー" : "合言葉を作ってコピー"}</button></div>
+      <div class="field"><label for="sU">読み取りのURL</label><input id="sU" type="url" value="${esc(D.settings.scanUrl)}" placeholder="https://….workers.dev" autocomplete="off"></div></details>
     ${standalone() ? "" : `<h3>ホーム画面に入れる</h3>${howTo()}`}
     <p class="small muted" style="margin-top:28px">20歳未満の飲酒は法律で禁止されています。お酒は適量を楽しみましょう。<br>銘柄の情報に<a href="https://sakenowa.com" target="_blank" rel="noopener" style="color:inherit">さけのわデータを利用しています</a>。</p>`;
   $("#sN").onchange = e => { D.name = e.target.value.trim(); save(); toast("保存しました"); };
-  const sc = () => { const u = $("#sU").value.trim(), c = $("#sC").value.trim(); if (u && !/^https:\/\//.test(u)) { toast("URLは https:// から始まるものを入れてください"); return; } D.settings = {scanUrl:u, scanCode:c}; if (save()) toast("保存しました"); };
-  $("#sU").onchange = sc; $("#sC").onchange = sc;
+  const setScan = v => { const was = D.settings; D.settings = v; if (!save()) { D.settings = was; return false; } return true; };
+  if ($("#sL")) $("#sL").onchange = e => { if (!e.target.value.trim()) return; const v = readLink(e.target.value); if (!v) { toast("読み取り付きのリンクではないようです"); return; } if (setScan(v)) { drawSet(); toast("ラベルの読み取りが使えるようになりました"); } };
+  $("#sC").onchange = e => { const c = e.target.value.trim(); if (c && !/^[0-9A-Za-z-]{20,64}$/.test(c)) { toast("合言葉は20文字以上の英数字です"); return; } if (setScan({...D.settings, scanCode:c})) toast("保存しました"); };
+  $("#sU").onchange = e => { const t = e.target.value.trim(); let u = ""; if (t) { try { const x = new URL(/^https?:/.test(t) ? t : "https://" + t); if (!/\.workers\.dev$/.test(x.hostname)) throw 0; u = `https://${x.hostname}/`; } catch(x){ toast("workers.dev で終わるアドレスを入れてください"); return; } } if (setScan({...D.settings, scanUrl:u})) { drawSet(); toast(scanReady() ? "読み取りが使えるようになりました。ラベルを撮って試してください" : "保存しました"); } };
+  $("#sG").onclick = async () => { if (!D.settings.scanCode && !setScan({...D.settings, scanCode:uid()})) return; $("#sC").value = D.settings.scanCode; try { await navigator.clipboard.writeText(D.settings.scanCode); toast("合言葉をコピーしました"); } catch(e){ $("#sC").select(); toast("合言葉を長押ししてコピーしてください"); } };
   $("#sQ").onclick = showQr; $("#sE").onclick = backup; $("#sI").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) restore(f); };
 }
 async function showQr(){
   try { if (!window.qrcode) await loadScript("../qrcode.js"); } catch(e){ toast("電波のある所で開き直してください"); return; }
-  const q = window.qrcode(0, "M"); q.addData(appUrl()); q.make();
-  sheet(`<h2>友だちのスマホで読み取る</h2><div class="qrbox" style="background:#fff;padding:16px;border-radius:12px;max-width:280px;margin:0 auto">${q.createSvgTag({cellSize:4, margin:0, scalable:true})}</div><p class="small muted" style="text-align:center">スマホのカメラで読み取ると、ほろめぐりが開きます。</p><div class="acts"><button class="btn" data-link>リンクを送る</button><button class="btn pri" data-x>閉じる</button></div>`, el => {
-    $("[data-link]", el).onclick = async () => { try { if (navigator.share) await navigator.share({title:"ほろめぐり", url:appUrl()}); else { await navigator.clipboard.writeText(appUrl()); toast("リンクをコピーしました"); } } catch(e){ if (e.name !== "AbortError") toast("送れませんでした"); } };
+  let withScan = scanReady(); const url = () => appUrl() + (withScan ? linkOf(D.settings) : "");
+  sheet(`<h2>友だちのスマホで読み取る</h2><div class="qrbox" id="qB" style="background:#fff;padding:16px;border-radius:12px;max-width:280px;margin:0 auto"></div><p class="small muted" style="text-align:center">スマホのカメラで読み取ると、ほろめぐりが開きます。</p>
+    ${withScan ? `<div class="field"><label><input type="checkbox" id="qS" checked> ラベルの自動読み取りも使えるようにする</label><span class="small muted">受け取った人が読み取った分も、あなたの残高から引かれます（1枚約3円）。知り合いにだけ見せてください。</span></div>` : ""}
+    <div class="acts"><button class="btn" data-link>リンクを送る</button><button class="btn pri" data-x>閉じる</button></div>`, el => {
+    const paint = () => { const q = window.qrcode(0, "M"); q.addData(url()); q.make(); $("#qB", el).innerHTML = q.createSvgTag({cellSize:4, margin:0, scalable:true}); };
+    paint(); if (withScan) $("#qS", el).onchange = e => { withScan = e.target.checked; paint(); };
+    $("[data-link]", el).onclick = async () => { try { if (navigator.share) await navigator.share({title:"ほろめぐり", url:url()}); else { await navigator.clipboard.writeText(url()); toast("リンクをコピーしました"); } } catch(e){ if (e.name !== "AbortError") toast("送れませんでした"); } };
   });
 }
 async function backup(){
@@ -680,7 +735,7 @@ function welcome(){
     ${standalone() ? "" : `<h3>先にホーム画面へ入れてください</h3>${howTo()}${isIOS ? `<p class="small" style="color:var(--warn)">iPhoneでは、Safariで付けた記録はホーム画面のアプリに引き継がれません。先に追加してから始めてください。</p>` : ""}`}
     <div class="field"><label for="wN">呼び名（なくても大丈夫です）</label><input id="wN" maxlength="20" placeholder="例：ゆう"></div>
     <div class="acts" style="margin-top:16px"><button class="btn ${isIOS && !standalone() ? "" : "pri"}" id="wGo" style="width:100%">${isIOS && !standalone() ? "このままSafariで使う" : "20歳以上です。はじめる"}</button></div>
-    <p class="small muted">20歳未満の方は使えません。記録と写真は、このスマホの中だけに保存されます。</p>`;
+    <p class="small muted">20歳未満の方は使えません。記録と写真は、このスマホの中だけに保存されます。${scanReady() ? "ラベルの写真は、お酒の名前を読み取るためにAI（Claude）にも送られます。" : ""}</p>`;
   $("#wGo").onclick = () => { D.name = $("#wN").value.trim(); D.started = true; if (save()) { draw(); window.scrollTo(0, 0); } };
 }
 $$("#nav [data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; sel = null; draw(); window.scrollTo(0, 0); });
@@ -688,6 +743,10 @@ $("#add").onclick = () => edit();
 document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
 /* 別のタブで記録が増えたら読み直す */
 window.addEventListener("storage", e => { if (e.key === KEY && e.newValue) { try { D = tidy(JSON.parse(e.newValue)); } catch(x){ return; } loadPhotos().catch(() => {}).then(() => { if (!$("#sheetRoot").innerHTML) draw(); }); } });
+takeLink();
+/* iPhone の Safari では、ホーム画面に追加するときまでリンクの設定を残しておく */
+if (/^#r=/.test(location.hash) && (standalone() || !isIOS)) history.replaceState(null, "", location.pathname + location.search);
+window.addEventListener("hashchange", () => { takeLink(); draw(); });
 draw();
 loadPhotos().then(draw, e => { console.error(e); if (D.started) toast("写真を読み込めませんでした"); });
 loadBrands().catch(() => {});

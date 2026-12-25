@@ -21,7 +21,8 @@
 
 - 記録と写真は、そのスマホの中だけに保存します（localStorage の `horo-data-v1` と IndexedDB の `horo-photos`）。設定から控えのファイルを保存・復元できます
 - 銘柄から産地と蔵元を入れるために [さけのわデータ](https://muro.sakenowa.com/sakenowa-data/) を `horo/brands.json`（名前・蔵元・県番号、人気順）にして使っています。画面の帰属表示は消さないでください
-- `worker/label-scan.js` のURLと合言葉を設定に入れると、ラベルの読み取りも使えます
+- 別のページ「ラベル読み取り」でコピーした内容（`oaisoLabels`）を貼ると、名前・産地・蔵元・写真が入ります
+- `worker/label-scan.js` のURLと合言葉（`GUEST_CODE`）を設定に入れると、アプリの中で撮るだけで読み取れます。設定はQRやリンク（`#r=`）で知り合いにも渡せます
 
 ## 開発
 
