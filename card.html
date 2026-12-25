@@ -5,8 +5,8 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#24466e">
-<meta name="apple-mobile-web-app-title" content="酒めぐり">
-<title>酒めぐり</title>
+<meta name="apple-mobile-web-app-title" content="ほろめぐり">
+<title>ほろめぐり</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -407,8 +407,8 @@ function tidy(d){
 function draw(){
   const fill = {}; for (const c of page.cards) fill[c.pref] = (fill[c.pref] || 0) + 1;
   const here = sel ? page.cards.filter(c => c.pref === sel) : [];
-  document.title = `${page.name}さんの酒めぐり`;
-  $("#page").innerHTML = `<h1>${esc(page.name)}さんの酒めぐり</h1>
+  document.title = `${page.name}さんのほろめぐり`;
+  $("#page").innerHTML = `<h1>${esc(page.name)}さんのほろめぐり</h1>
     <div class="kpis"><div class="kpi main"><span>制覇した都道府県</span><b class="num">${Object.keys(fill).length}<small> / 47</small></b></div><div class="kpi"><span>集めたカード</span><b class="num">${page.cards.length}枚</b></div></div>
     <div class="mapwrap">${jpMapSvg(fill, {sel})}</div>
     <p class="small muted" style="margin:4px 0 0;text-align:center">${sel ? `<b>${esc(prefFull(sel))}</b>：${here.length ? here.map(c => esc(c.name)).join("、") : "まだ飲んでいません"}` : "県を押すと、そこで飲んだお酒が見られます。"}</p>

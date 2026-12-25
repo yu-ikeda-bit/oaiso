@@ -898,7 +898,7 @@ function qrSheet(c){
     $("#qrN", el).onchange = e => { const x = cur(); if (x) { setCardName(x, e.target.value); save(); toast("ページに出す名前を変えました"); } };
     $("[data-send]", el).onclick = async () => {
       const x = cur(); if (!x) return; const url = cardUrl(x);
-      if (navigator.share) { try { await navigator.share({title:"酒めぐり", url}); return; } catch(e){ if (e.name === "AbortError") return; } }
+      if (navigator.share) { try { await navigator.share({title:"ほろめぐり", url}); return; } catch(e){ if (e.name === "AbortError") return; } }
       try { await navigator.clipboard.writeText(url); toast("リンクをコピーしました"); } catch(e){ toast("リンクを送れませんでした。QRを使ってください"); }
     };
     $("[data-stop]", el).onclick = () => confirmSheet("見せるのをやめますか？", "いまのQRとリンクは見られなくなります。お店の記録は残ります。", "やめる", () => { const x = cur(); if (x) { dropCard(x); save(); toast("専用ページを消します"); } });
