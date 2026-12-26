@@ -28,6 +28,15 @@ input,select,textarea{font-size:16px}
 .hnav .add{justify-self:center;width:68px;height:68px;margin-top:-26px;border-radius:50%;background:var(--ai);color:var(--ai-ink);border:4px solid var(--bg);font-size:13px;line-height:1.15}
 .shot{display:grid;place-items:center;gap:6px;border:2px dashed var(--line);border-radius:14px;min-height:150px;padding:14px;text-align:center;font-weight:700;cursor:pointer;background:var(--bg)}
 .shot img{height:200px;border-radius:8px;display:block}
+.two .shot{padding:8px;min-height:130px;width:100%;font-size:14px;color:inherit}
+.two .shot img{height:150px}
+.two .pick{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.two .pick label{display:flex;align-items:center;justify-content:center;padding:0 4px}
+.two .field select{width:100%}
+.zoom{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column}
+.zoom div:first-child{flex:1;overflow:auto;display:grid;place-items:center}
+.zoom .row{padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));justify-content:center}
+.spec{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0 0}.spec dt{color:var(--muted)}.spec dd{margin:0;overflow-wrap:anywhere}
 .sug{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .sug button{border:0;border-top:1px solid var(--line);background:var(--surface);text-align:left;padding:10px 12px;min-height:44px}
 .sug button:first-child{border-top:0}
@@ -70,10 +79,17 @@ const today = () => { const d = new Date(Date.now() - 5 * 3600e3); return `${d.g
 /* ---------- 保存（記録は localStorage、写真は IndexedDB） ---------- */
 const photos = {};
 function findItem(id){ return photos[id] ? {label:photos[id]} : null; }
+/* ラベルの細かい情報：[項目, 見出し, 記入例, 数字だけのときに付ける単位] */
+const SPEC = [["kind", "種類", ""], ["abv", "アルコール分", "例：16度", "度"], ["polish", "精米歩合", "例：55%", "%"], ["rice", "米の種類", "例：山田錦"], ["smv", "日本酒度", "例：+3"], ["materials", "原材料名", "例：米（国産）、米麹（国産米）"]];
+const KINDS = ["純米大吟醸", "特別純米", "純米吟醸", "純米", "大吟醸", "吟醸", "特別本醸造", "本醸造", "普通酒"];
+const specOf = o => Object.fromEntries(SPEC.map(([k, , , unit]) => { const v = typeof o[k] === "string" || typeof o[k] === "number" ? String(o[k]).trim().slice(0, 120) : ""; return [k, unit && /^[\d.．０-９]+$/.test(v) ? v + unit : v]; }));
+const kindIn = name => KINDS.find(k => String(name).includes(k)) || "";
+/* 裏ラベルの写真は、記録の番号に -b を付けて表と同じ場所に置く */
+const backId = id => id + "-b";
 function tidyDrink(d){
   const day = /^\d{4}-\d{2}-\d{2}$/.test(d.day) ? d.day : today(), int = (v, a, b) => Math.min(b, Math.max(a, Math.trunc(+v) || 0));
   return {id:/^[0-9a-f]{20}$/.test(d.id) ? d.id : uid(), name:String(d.name || "").slice(0, 80), pref:int(d.pref, 0, 47), brewery:String(d.brewery || "").slice(0, 60), day,
-    cups:int(d.cups, 1, 99), place:String(d.place || "").slice(0, 60), memo:String(d.memo || "").slice(0, 500), rate:int(d.rate, 0, 5), at:+d.at || Date.now(), ph:!!d.ph};
+    cups:int(d.cups, 1, 99), place:String(d.place || "").slice(0, 60), memo:String(d.memo || "").slice(0, 500), rate:int(d.rate, 0, 5), at:+d.at || Date.now(), ph:!!d.ph, ...specOf(d)};
 }
 function tidy(o){ o = o || {}; const s = o.settings || {}; return {started:!!o.started, name:String(o.name || "").slice(0, 20), drinks:(Array.isArray(o.drinks) ? o.drinks : []).filter(d => d && d.name).map(tidyDrink), settings:{scanUrl:String(s.scanUrl || ""), scanCode:String(s.scanCode || "")}}; }
 let D; try { D = tidy(JSON.parse(localStorage.getItem(KEY))); } catch(e){ D = tidy(); }
@@ -119,8 +135,9 @@ function cardsOf(){
   const m = new Map();
   for (const d of [...D.drinks].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.at - b.at)) {
     const k = norm(d.name); let c = m.get(k);
-    if (!c) m.set(k, c = {key:k, itemId:"", no:m.size + 1, name:d.name, pref:0, brewery:"", cups:0, go:0, firstBiz:d.day, lastBiz:d.day, ids:[]});
-    c.cups += d.cups; c.lastBiz = d.day; c.ids.push(d.id); if (d.pref) c.pref = d.pref; if (d.brewery) c.brewery = d.brewery; if (photos[d.id]) c.itemId = d.id;
+    if (!c) m.set(k, c = {key:k, itemId:"", no:m.size + 1, name:d.name, pref:0, brewery:"", cups:0, go:0, firstBiz:d.day, lastBiz:d.day, ids:[], spec:specOf({}), back:""});
+    c.cups += d.cups; c.lastBiz = d.day; c.ids.push(d.id); if (d.pref) c.pref = d.pref; if (d.brewery) c.brewery = d.brewery; if (photos[d.id]) c.itemId = d.id; if (photos[backId(d.id)]) c.back = photos[backId(d.id)];
+    for (const [f] of SPEC) if (d[f]) c.spec[f] = d[f];
   }
   const l = [...m.values()]; l.forEach(c => { c.rank = c.cups >= 10 ? 3 : c.cups >= 3 ? 2 : 1; }); return l;
 }
@@ -167,9 +184,12 @@ function drawList(){
 }
 function openCard(c){
   if (!c) return;
-  sheet(`${bigCard(c, D.name)}<div class="acts"><button class="btn" data-x>閉じる</button><button class="btn pri" data-more>もう一度飲んだ</button></div>`, el => {
+  const spec = SPEC.filter(([k]) => c.spec[k]), front = photos[c.itemId];
+  sheet(`${bigCard(c, D.name)}${spec.length ? `<dl class="spec">${spec.map(([k, l]) => `<dt>${l}</dt><dd>${esc(c.spec[k])}</dd>`).join("")}</dl>` : ""}
+    ${front || c.back ? `<div class="row" style="margin-top:12px">${front ? `<button class="btn sm" data-z="f">表の写真</button>` : ""}${c.back ? `<button class="btn sm" data-z="b">裏の写真</button>` : ""}</div>` : ""}<div class="acts"><button class="btn" data-x>閉じる</button><button class="btn pri" data-more>もう一度飲んだ</button></div>`, el => {
     if (!D.name) $(".bc-owner", el).remove();
-    $("[data-more]", el).onclick = () => edit(null, {name:c.name, pref:c.pref, brewery:c.brewery});
+    $("[data-more]", el).onclick = () => edit(null, {name:c.name, pref:c.pref, brewery:c.brewery, ...c.spec});
+    $$("[data-z]", el).forEach(b => b.onclick = () => zoom(b.dataset.z === "f" ? front : c.back));
   });
 }
 
@@ -183,13 +203,21 @@ const shrink = file => readPhoto(file, img => {
   if (sw / sh > r) { const w = sh * r; sx = (sw - w) / 2; sw = w; } else { const h = sw / r; sy = (sh - h) / 2; sh = h; }
   return jpeg(img, W, H, sx, sy, sw, sh, .78);
 });
+/* 裏ラベルは細かい字を後から読めるように、切り抜かずに大きめで残す */
+const shrinkBack = file => readPhoto(file, img => { const w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 1200 / Math.max(w, h)); return jpeg(img, Math.round(w * k), Math.round(h * k), 0, 0, w, h, .72); });
+function zoom(src, drop){
+  const z = document.createElement("div"); z.className = "zoom"; z.setAttribute("role", "dialog"); z.setAttribute("aria-label", "ラベルの写真");
+  z.innerHTML = `<div><img src="${esc(src)}" alt="ラベルの写真"></div><div class="row">${drop ? `<button class="btn" data-drop>この写真を外す</button>` : ""}<button class="btn pri" data-shut>閉じる</button></div>`;
+  $("[data-shut]", z).onclick = () => z.remove(); if (drop) $("[data-drop]", z).onclick = () => { z.remove(); drop(); };
+  document.body.append(z);
+}
 const scanReady = () => !!(D.settings.scanUrl && D.settings.scanCode);
 const SCAN_ERR = {code:"読み取り用の合言葉が違います", setup:"読み取りの設定がまだ終わっていません", credit:"読み取りの残高がなくなりました", busy:"混み合っています", net:"つながりません"};
-async function scan(file){
-  const data = await readPhoto(file, img => { const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight)), w = img.naturalWidth, h = img.naturalHeight; return jpeg(img, Math.round(w * k), Math.round(h * k), 0, 0, w, h, .8).split(",")[1]; });
+async function scan(files){
+  const images = await Promise.all(files.map(file => readPhoto(file, img => { const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight)), w = img.naturalWidth, h = img.naturalHeight; return jpeg(img, Math.round(w * k), Math.round(h * k), 0, 0, w, h, .8).split(",")[1]; })));
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 60000);
   try {
-    let r; try { r = await fetch(D.settings.scanUrl, {method:"POST", headers:{"content-type":"application/json", "x-staff-code":D.settings.scanCode}, body:JSON.stringify({images:[data]}), signal:ac.signal}); } catch(e){ throw new Error("net"); }
+    let r; try { r = await fetch(D.settings.scanUrl, {method:"POST", headers:{"content-type":"application/json", "x-staff-code":D.settings.scanCode}, body:JSON.stringify({images}), signal:ac.signal}); } catch(e){ throw new Error("net"); }
     const v = await r.json().catch(() => ({})); if (!r.ok) throw new Error(v.error || "failed"); return v;
   } finally { clearTimeout(t); }
 }
@@ -199,7 +227,8 @@ function readLabels(t){
   let o; try { o = JSON.parse(String(t).trim()); } catch(e){ return null; }
   if (!o || o.oaisoLabels !== 1 || !Array.isArray(o.items)) return null;
   const s = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "";
-  const l = o.items.slice(0, 50).filter(x => x && s(x.name, 80)).map(x => ({name:s(x.name, 80), brewery:s(x.brewery, 60), pref:x.pref >= 1 && x.pref <= 47 ? Math.trunc(x.pref) : 0, photo:typeof x.photo === "string" && x.photo.length < 1e6 && IMG.test(x.photo) ? x.photo : ""}));
+  const pic = v => typeof v === "string" && v.length < 1e6 && IMG.test(v) ? v : "";
+  const l = o.items.slice(0, 50).filter(x => x && s(x.name, 80)).map(x => ({name:s(x.name, 80), brewery:s(x.brewery, 60), pref:x.pref >= 1 && x.pref <= 47 ? Math.trunc(x.pref) : 0, ...specOf(x), photo:pic(x.photo), back:pic(x.back)}));
   return l.length ? l : null;
 }
 const NOT_LABELS = "読み取った内容が見つかりません。「ラベル読み取り」でコピーしてから、もう一度押してください";
@@ -212,16 +241,16 @@ async function askLabels(got){
 /* 1本なら記録の画面に入れる。何本もあれば、確かめてからまとめて記録する */
 function useLabels(l){
   l = l.map(x => { const g = x.pref ? null : sureOrigin(x.name); return g ? {...x, pref:g[2], brewery:x.brewery || g[1]} : x; });
-  if (l.length === 1) { const {photo, ...x} = l[0]; edit(null, x, photo); return; }
+  if (l.length === 1) { const {photo, back, ...x} = l[0]; edit(null, x, {f:photo, b:back}); return; }
   sheet(`<h2>${l.length}本をまとめて記録</h2><div class="list">${l.map(x => `<div class="rec" style="padding:8px 12px">${x.photo ? `<img class="th" src="${esc(x.photo)}" alt="">` : `<span class="th"></span>`}<span class="grow"><b>${esc(x.name)}</b><br><span class="small muted">${esc([prefFull(x.pref) || "産地なし", x.brewery].filter(Boolean).join("・"))}</span></span></div>`).join("")}</div>
     <div class="field"><label for="mL">飲んだ所</label><input id="mL" value="${esc(lastPlace)}" placeholder="お店の名前・家など"></div><p class="small muted">今日の分として1杯ずつ記録します。後から「記録」で直せます。</p>
     <div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok>全部記録する</button></div>`, el => {
     $("[data-ok]", el).onclick = async e => {
       e.target.disabled = true; lastPlace = $("#mL", el).value.trim(); const had = Object.keys(fillOf(cardsOf())).length;
-      const add = l.map((x, i) => [tidyDrink({...x, id:uid(), day:today(), cups:1, place:lastPlace, at:Date.now() + i, ph:!!x.photo}), x.photo]);
-      try { await photoTx(s => add.forEach(([d, p]) => p && s.put(p, d.id))); } catch(x){ e.target.disabled = false; toast("写真を保存できませんでした。スマホの空き容量を確かめてください"); return; }
+      const add = l.map((x, i) => [tidyDrink({...x, id:uid(), day:today(), cups:1, place:lastPlace, at:Date.now() + i, ph:!!x.photo}), x.photo, x.back]);
+      try { await photoTx(s => add.forEach(([d, p, b]) => { if (p) s.put(p, d.id); if (b) s.put(b, backId(d.id)); })); } catch(x){ e.target.disabled = false; toast("写真を保存できませんでした。スマホの空き容量を確かめてください"); return; }
       const prev = D.drinks; D.drinks = [...prev, ...add.map(a => a[0])]; if (!save()) { D.drinks = prev; e.target.disabled = false; return; }
-      add.forEach(([d, p]) => { if (p) photos[d.id] = p; }); close(); tab = "map"; sel = null; draw(); window.scrollTo(0, 0);
+      add.forEach(([d, p, b]) => { if (p) photos[d.id] = p; if (b) photos[backId(d.id)] = b; }); close(); tab = "map"; sel = null; draw(); window.scrollTo(0, 0);
       const n = Object.keys(fillOf(cardsOf())).length; toast(`${l.length}本を記録しました${n > had ? `。${n - had}か所が新しく塗れました` : ""}`);
     }; }, true);
 }
@@ -229,17 +258,24 @@ function useLabels(l){
 /* ---------- 記録する・直す ---------- */
 let lastPlace = "";
 function edit(old, preset, shot){
-  const d = old ? {...old} : {id:uid(), name:"", pref:0, brewery:"", day:today(), cups:1, place:lastPlace, memo:"", rate:0, at:Date.now(), ph:false, ...preset};
-  let photo = shot || old && photos[old.id] || "", auto = {pref:0, brewery:""}, busy = 0;
+  const d = old ? {...old} : {id:uid(), name:"", pref:0, brewery:"", day:today(), cups:1, place:lastPlace, memo:"", rate:0, at:Date.now(), ph:false, ...specOf({}), ...preset};
+  const was = {f:old && photos[old.id] || "", b:old && photos[backId(old.id)] || ""}, pic = {f:shot && shot.f || was.f, b:shot && shot.b || was.b}, raw = {};
+  const auto = {pref:0, brewery:"", name:""}; let busy = 0, loading = 0;
+  /* Android の写真選びにはカメラが出ないので、撮るボタンと選ぶボタンを分ける */
+  const slot = (k, label) => `<div><div data-shot="${k}"></div><div class="pick"><label class="btn sm" for="cam_${k}">撮る</label><label class="btn sm" for="lib_${k}">選ぶ</label></div>
+      <input type="file" id="cam_${k}" data-pic="${k}" accept="image/*" capture="environment" aria-label="${label}を撮る" hidden><input type="file" id="lib_${k}" data-pic="${k}" accept="image/*" aria-label="${label}の写真を選ぶ" hidden></div>`;
+  const kinds = !d.kind || KINDS.includes(d.kind) ? KINDS : [d.kind, ...KINDS];
   sheet(`<h2>${old ? "記録を直す" : "飲んだお酒を記録"}</h2>
-    <label class="shot" for="fP" id="fPB"></label><input type="file" id="fP" accept="image/*" hidden>
-    <p class="small muted" id="fS" role="status" style="margin:6px 0 0">${scanReady() ? "撮ると、名前と産地が自動で入ります。写真は読み取りのためAI（Claude）に送られます。" : ""}</p>
+    <div class="two">${slot("f", "表ラベル")}${slot("b", "裏ラベル")}</div>
+    <p class="small muted" id="fS" role="status" style="margin:6px 0 0">${scanReady() ? "撮ると、名前や産地、細かい情報が自動で入ります。写真は読み取りのためAI（Claude）に送られます。" : ""}</p>
     ${old || shot ? "" : `<div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="fV">「ラベル読み取り」の結果を貼る</button></div>`}
     <div class="field"><label for="fN">お酒の名前</label><input id="fN" value="${esc(d.name)}" placeholder="例：獺祭 純米大吟醸45" autocomplete="off"></div>
     <div class="sug" id="fSug" hidden></div>
     <p class="small muted" style="margin:4px 0 0">多くの銘柄は、産地と蔵元が自動で入ります。<a href="https://sakenowa.com" target="_blank" rel="noopener" style="color:inherit">さけのわデータを利用しています</a></p>
     <div class="two"><div class="field"><label for="fPr">産地</label><select id="fPr"><option value="0">わからない</option>${PREFS.map((p, i) => i ? `<option value="${i}">${prefFull(i)}</option>` : "").join("")}</select></div>
       <div class="field"><label for="fB">蔵元</label><input id="fB" value="${esc(d.brewery)}" autocomplete="off"></div></div>
+    <div class="two">${SPEC.slice(0, 5).map(([k, l, eg]) => `<div class="field"><label for="s_${k}">${l}</label>${k === "kind" ? `<select id="s_kind"><option value="">わからない</option>${kinds.map(x => `<option>${esc(x)}</option>`).join("")}</select>` : `<input id="s_${k}" value="${esc(d[k])}" placeholder="${eg}" autocomplete="off">`}</div>`).join("")}</div>
+    <div class="field"><label for="s_materials">原材料名</label><input id="s_materials" value="${esc(d.materials)}" placeholder="${SPEC[5][2]}" autocomplete="off"></div>
     <div class="two"><div class="field"><label for="fD">飲んだ日</label><input id="fD" type="date" value="${d.day}" max="${today() > d.day ? today() : d.day}"></div>
       <div class="field"><label for="fL">飲んだ所</label><input id="fL" value="${esc(d.place)}" placeholder="お店の名前・家など"></div></div>
     <div class="field"><label>何杯</label><div class="step"><button class="btn" type="button" data-c="-1" aria-label="減らす">−</button><b class="num" id="fC"></b><button class="btn" type="button" data-c="1" aria-label="増やす">＋</button></div></div>
@@ -248,45 +284,58 @@ function edit(old, preset, shot){
     <div class="acts">${old ? `<button class="btn danger" data-del>消す</button>` : ""}<button class="btn" data-x>やめる</button><button class="btn pri" data-ok>保存</button></div>`, el => {
     const N = $("#fN", el), P = $("#fPr", el), B = $("#fB", el), S = $("#fS", el), ok = $("[data-ok]", el);
     P.value = String(d.pref);
-    const showPhoto = () => { $("#fPB", el).innerHTML = photo ? `<img src="${esc(photo)}" alt="ラベルの写真"><span class="small muted">押すと撮り直せます</span>` : `<span>ラベルを撮る・写真を選ぶ</span><span class="small muted">写真なしでも記録できます</span>`; };
+    const F = k => $("#s_" + k, el); F("kind").value = d.kind;
+    const showPhoto = () => ["f", "b"].forEach(k => {
+      const box = $(`[data-shot="${k}"]`, el), t = k === "f" ? "表ラベル" : "裏ラベル";
+      box.innerHTML = pic[k] ? `<button type="button" class="shot"><img src="${esc(pic[k])}" alt="${t}の写真"><span class="small muted">${t}・押すと拡大</span></button>` : `<label class="shot" for="cam_${k}"><span>${t}</span><span class="small muted">押すと撮れます</span></label>`;
+      if (pic[k]) $("button", box).onclick = () => zoom(pic[k], () => { busy++; pic[k] = ""; delete raw[k]; S.textContent = ""; showPhoto(); });
+    });
+    /* 手で入れた細かい情報は上書きしない */
+    const fill = (k, v) => { const i = F(k); if (i.value && i.value !== auto[k]) return; if (k === "kind" && v && ![...i.options].some(o => o.value === v)) i.add(new Option(v, v)); i.value = auto[k] = v; };
     const paint = () => { $("#fC", el).textContent = d.cups + "杯"; $$("[data-r]", el).forEach(b => b.classList.toggle("on", +b.dataset.r <= d.rate)); };
     /* 手で入れた産地と蔵元は上書きしない */
     const put = (p, b) => { if (+P.value === 0 || +P.value === auto.pref) P.value = String(auto.pref = p); if (!B.value || B.value === auto.brewery) B.value = auto.brewery = b; };
     const guess = () => {
       const {hit, more} = suggest(N.value), s = sureOrigin(N.value); if (s) put(s[2], s[1]); else put(0, "");
+      if (!F("kind").value || F("kind").value === auto.kind) fill("kind", kindIn(N.value));
       const same = hit.length && !s ? hit.filter(b => b[3] === hit[0][3]) : [], l = [...same, ...more].slice(0, 6), box = $("#fSug", el);
       box.hidden = !l.length; box.innerHTML = l.map((b, i) => `<button type="button" data-i="${i}">${esc(b[0])}<small>${esc([prefFull(b[2]), b[1]].filter(Boolean).join("・"))}</small></button>`).join("");
       $$("button", box).forEach(x => x.onclick = () => { const b = l[+x.dataset.i]; if (!same.includes(b)) N.value = b[0]; put(b[2], b[1]); box.hidden = true; });
     };
-    showPhoto(); paint(); N.oninput = guess;
+    showPhoto(); paint(); N.oninput = guess; if (!d.kind && !old) fill("kind", kindIn(N.value));
     if (shot) S.textContent = "読み取った内容を入れました。合っているか確かめて、保存してください";
     if ($("#fV", el)) $("#fV", el).onclick = () => askLabels(useLabels);
     N.addEventListener("paste", e => { const l = !old && e.clipboardData && readLabels(e.clipboardData.getData("text")); if (l) { e.preventDefault(); useLabels(l); } });
-    $("#fP", el).onchange = async e => {
-      const f = e.target.files[0]; e.target.value = ""; if (!f) return; const my = ++busy; ok.disabled = true; S.style.color = ""; S.textContent = "";
-      try { const p = await shrink(f); if (my === busy) { photo = p; showPhoto(); } } catch(x){ S.style.color = "var(--warn)"; S.textContent = "この写真は読み込めません。撮り直してください"; }
-      ok.disabled = false; if (!photo) return;
+    $$("[data-pic]", el).forEach(inp => inp.onchange = async e => {
+      const k = inp.dataset.pic, f = e.target.files[0]; e.target.value = ""; if (!f) return;
+      const my = ++busy; loading++; ok.disabled = true; S.style.color = ""; S.textContent = "";
+      let got = true;
+      try { pic[k] = await (k === "f" ? shrink : shrinkBack)(f); raw[k] = f; showPhoto(); } catch(x){ got = false; S.style.color = "var(--warn)"; S.textContent = "この写真は読み込めません。撮り直してください"; }
+      if (!--loading) ok.disabled = false; if (!got || my !== busy) return;
       if (!scanReady()) { if (!N.value) S.textContent = "ラベルを見ながら、お酒の名前を入れてください。"; return; }
       S.textContent = "ラベルを読み取っています…（10秒ほどかかることがあります）";
       try {
-        const v = await scan(f); if (my !== busy || !el.isConnected) return;
-        if (!v.name) { S.textContent = "ラベルを読めませんでした。近づけて撮り直すか、名前を入れてください"; return; }
-        if (!N.value) { N.value = v.name; guess(); $("#fSug", el).hidden = true; } if (v.pref) put(v.pref, v.brewery || B.value);
-        S.textContent = (v.unsure || []).length ? "読み取りました。自信のない所があるので、名前と産地を確かめてください" : "読み取りました。合っているか確かめてください";
+        const v = await scan([raw.f, raw.b].filter(Boolean)); if (my !== busy || !el.isConnected) return;
+        if (!v.name && !N.value) S.textContent = "お酒の名前を読めませんでした。近づけて撮り直すか、名前を入れてください";
+        else S.textContent = (v.unsure || []).length ? "読み取りました。自信のない所があるので、名前と産地を確かめてください" : "読み取りました。合っているか確かめてください";
+        if (v.name && (!N.value || N.value === auto.name)) { N.value = auto.name = v.name; guess(); $("#fSug", el).hidden = true; } if (v.pref) put(v.pref, v.brewery || B.value);
+        const sp = specOf(v); for (const [x] of SPEC) if (sp[x]) fill(x, sp[x]);
       } catch(x){ if (my === busy && el.isConnected) { S.style.color = "var(--warn)"; S.textContent = `${SCAN_ERR[x.message] || "読み取れませんでした"}。名前を手で入れてください`; } }
-    };
+    });
     $$("[data-c]", el).forEach(b => b.onclick = () => { d.cups = Math.min(99, Math.max(1, d.cups + +b.dataset.c)); paint(); });
     $$("[data-r]", el).forEach(b => b.onclick = () => { d.rate = d.rate === +b.dataset.r ? 0 : +b.dataset.r; paint(); });
     if (old) $("[data-del]", el).onclick = () => sheet(`<h2>この記録を消しますか？</h2><p>${esc(old.name)}（${dateLabel(old.day)}）の記録と写真を消します。元に戻せません。</p><div class="acts"><button class="btn" data-x>やめる</button><button class="btn danger" data-ok>消す</button></div>`, e2 => {
-      $("[data-ok]", e2).onclick = () => { D.drinks = D.drinks.filter(x => x.id !== old.id); save(); delete photos[old.id]; photoTx(s => s.delete(old.id)).catch(e => console.error(e)); close(); draw(); toast("消しました"); }; });
+      $("[data-ok]", e2).onclick = () => { D.drinks = D.drinks.filter(x => x.id !== old.id); save(); delete photos[old.id]; delete photos[backId(old.id)]; photoTx(s => { s.delete(old.id); s.delete(backId(old.id)); }).catch(e => console.error(e)); close(); draw(); toast("消しました"); }; });
     ok.onclick = async () => {
       const name = N.value.trim(); if (!name) { toast("お酒の名前を入れてください"); N.focus(); return; }
       ok.disabled = true; busy++;
       const before = cardsOf(), had = fillOf(before), known = before.some(c => c.key === norm(name));
-      Object.assign(d, {name, pref:+P.value, brewery:B.value.trim(), day:$("#fD", el).value || today(), place:$("#fL", el).value.trim(), memo:$("#fM", el).value.trim()});
-      if (photo && photo !== photos[d.id]) {
-        try { await photoTx(s => s.put(photo, d.id)); photos[d.id] = photo; d.ph = true; }
+      Object.assign(d, {name, pref:+P.value, brewery:B.value.trim(), day:$("#fD", el).value || today(), place:$("#fL", el).value.trim(), memo:$("#fM", el).value.trim()}, specOf(Object.fromEntries(SPEC.map(([k]) => [k, F(k).value]))));
+      const ch = [["f", d.id], ["b", backId(d.id)]].filter(([k]) => pic[k] !== was[k]);
+      if (ch.length) {
+        try { await photoTx(s => ch.forEach(([k, id]) => pic[k] ? s.put(pic[k], id) : s.delete(id))); }
         catch(e){ console.error(e); ok.disabled = false; toast("写真を保存できませんでした。スマホの空き容量を確かめてください"); return; }
+        ch.forEach(([k, id]) => { if (pic[k]) photos[id] = pic[k]; else delete photos[id]; }); d.ph = !!pic.f;
       }
       const prev = D.drinks, rec = tidyDrink(d); D.drinks = old ? prev.map(x => x.id === old.id ? rec : x) : [...prev, rec];
       if (!save()) { D.drinks = prev; ok.disabled = false; return; }
@@ -311,7 +360,7 @@ function drawSet(){
     <h3>友だちに教える</h3><p class="small muted">友だちは自分のスマホで、自分の地図を作れます。あなたの記録は渡りません。</p><button class="btn pri" id="sQ">QRを見せる</button>
     <h3>記録の控え</h3><p class="small muted">記録と写真はこのスマホの中だけにあります。スマホを替える前や、ときどき、控えを保存してください。</p>
     <div class="row"><button class="btn" id="sE">控えを保存</button><label class="btn" for="sI" style="display:inline-flex;align-items:center">控えから戻す</label><input type="file" id="sI" accept=".json,application/json" hidden></div>
-    <h3>AIのラベル読み取り</h3><p class="small muted">${scanReady() ? "使えます。ラベルを撮ると、名前と産地が自動で入ります。" : "まだ使えません。読み取り付きのリンクをもらったら、下に貼ってください。"}</p>
+    <h3>AIのラベル読み取り</h3><p class="small muted">${scanReady() ? "使えます。ラベルを撮ると、名前や産地、細かい情報が自動で入ります。" : "まだ使えません。読み取り付きのリンクをもらったら、下に貼ってください。"}</p>
     ${scanReady() ? "" : `<div class="field"><label for="sL">読み取り付きのリンク</label><input id="sL" type="text" placeholder="ここに貼る" autocomplete="off" autocapitalize="none"></div>`}
     <details style="margin-top:12px"><summary class="small">読み取りを自分で用意する方の設定</summary>
       <div class="field"><label for="sC">合言葉（Cloudflare の GUEST_CODE と同じもの）</label><input id="sC" value="${esc(D.settings.scanCode)}" autocomplete="off" autocapitalize="none"></div>
@@ -339,18 +388,18 @@ async function showQr(){
   });
 }
 async function backup(){
-  const ph = {}; for (const d of D.drinks) if (photos[d.id]) ph[d.id] = photos[d.id];
+  const ph = {}; for (const d of D.drinks) for (const k of [d.id, backId(d.id)]) if (photos[k]) ph[k] = photos[k];
   const name = `ほろめぐり_${today()}.json`, file = new File([JSON.stringify({app:"horo", v:1, name:D.name, drinks:D.drinks, photos:ph})], name, {type:"application/json"});
   try { if (isIOS && navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file]}); return; } } catch(e){ if (e.name === "AbortError") return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 async function restore(f){
   let o; try { o = JSON.parse(await f.text()); if (o.app !== "horo" || !Array.isArray(o.drinks)) throw 0; } catch(e){ toast("ほろめぐりの控えではないようです"); return; }
-  const have = new Set(D.drinks.map(d => d.id)), add = tidy(o).drinks.filter(d => !have.has(d.id)), ph = add.filter(d => o.photos && typeof o.photos[d.id] === "string" && IMG.test(o.photos[d.id]));
+  const have = new Set(D.drinks.map(d => d.id)), add = tidy(o).drinks.filter(d => !have.has(d.id)), ph = add.flatMap(d => [d.id, backId(d.id)]).filter(k => o.photos && typeof o.photos[k] === "string" && IMG.test(o.photos[k]));
   sheet(`<h2>控えから戻しますか？</h2><p>控えにある${o.drinks.length}件のうち、このスマホにない${add.length}件を足します。今ある記録は消えません。</p><div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok ${add.length ? "" : "disabled"}>戻す</button></div>`, el => {
     $("[data-ok]", el).onclick = async () => {
-      try { await photoTx(s => ph.forEach(d => s.put(o.photos[d.id], d.id))); } catch(e){ toast("写真を保存できませんでした"); return; }
-      ph.forEach(d => { photos[d.id] = o.photos[d.id]; }); const prev = D.drinks; D.drinks = [...prev, ...add]; if (!D.name) D.name = tidy(o).name;
+      try { await photoTx(s => ph.forEach(k => s.put(o.photos[k], k))); } catch(e){ toast("写真を保存できませんでした"); return; }
+      ph.forEach(k => { photos[k] = o.photos[k]; }); const prev = D.drinks; D.drinks = [...prev, ...add]; if (!D.name) D.name = tidy(o).name;
       if (!save()) { D.drinks = prev; return; } close(); tab = "map"; draw(); toast(`${add.length}件を戻しました`);
     };
   });
