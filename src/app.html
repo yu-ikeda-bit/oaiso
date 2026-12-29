@@ -1,4 +1,4 @@
-<title>ほろめぐり</title>
+<title>ほろめぐり お店用</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
@@ -30,6 +30,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line);
   padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   display:flex;align-items:center;gap:12px}
+.brand small{font:700 12px/1 var(--f-body,sans-serif);letter-spacing:0;margin-left:8px;padding:4px 7px;border-radius:6px;background:#a63a24;color:#fff;vertical-align:3px}
 .brand{font-family:var(--f-disp);font-size:20px;letter-spacing:.06em;white-space:nowrap}
 .sync{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--sugi-soft);color:var(--sugi);white-space:nowrap}
 .sync[data-st="offline"],.sync[data-st="error"]{background:var(--warn-soft);color:var(--warn)}
@@ -242,7 +243,7 @@ tr.click{cursor:pointer}
 </style>
 
 <header class="top">
-  <div class="brand" id="brand">ほろめぐり</div>
+  <div class="brand" id="brand">ほろめぐり<small>お店用</small></div>
   <span class="sync" id="syncDot" hidden></span>
   <div class="today num" id="todaySum"></div>
 </header>
@@ -1998,7 +1999,7 @@ function resetDemo(){ const old = cardRefs(); D = demoSeed(); undoStack = []; dr
 try { if ("serviceWorker" in navigator && location.protocol === "https:" && window.top === window.self) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch(e){}
 
 window.__izk = {parseUtter, norm, get D(){ return D; }};
-if (DEMO) { $("#brand").textContent = "ほろめぐり 見本"; if (saved) freshenDemo(); else { D = demoSeed(); saveNow(); } }
+if (DEMO) { $("#brand small").textContent = "お店用の見本"; if (saved) freshenDemo(); else { D = demoSeed(); saveNow(); } }
 buildIndex(); render();
 /* 写真を読み込んでから共有を始める */
 hydratePhotos().then(() => {

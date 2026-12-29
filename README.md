@@ -32,6 +32,11 @@
 - 同じ日の同じお酒を自分でも付けていたら「同じお酒ですか？」と聞いて1つにまとめます
 - 専用QRの文字列を知っている人は、今の `firestore.rules` では書き込みもできます。広く配る前に、お客さん側を読むだけに絞ってください
 
+## 名前とアイコン
+
+- お客さん用（`horo/` と `card.html`）：名前は「ほろめぐり」、紺地に徳利のアイコン（`icon.svg`・`icon-192.png`・`icon-512.png`）
+- お店用（`index.html` と `demo.html`）：名前は「ほろめぐり お店用」、ホーム画面では「お店ほろ」、赤地にのれんのアイコン（`icon-shop*`）
+
 ## 開発
 
 `src/app.html` を編集してから `python3 build.py` を実行すると `index.html`、見本用の `demo.html`、専用QRの `card.html`（`src/card.html` に共用部分を差し込んだもの）、お客さん用の `horo/index.html`（`src/horo.html` に同じ部分を差し込んだもの）が作られます。

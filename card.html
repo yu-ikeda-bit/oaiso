@@ -39,6 +39,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line);
   padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   display:flex;align-items:center;gap:12px}
+.brand small{font:700 12px/1 var(--f-body,sans-serif);letter-spacing:0;margin-left:8px;padding:4px 7px;border-radius:6px;background:#a63a24;color:#fff;vertical-align:3px}
 .brand{font-family:var(--f-disp);font-size:20px;letter-spacing:.06em;white-space:nowrap}
 .sync{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--sugi-soft);color:var(--sugi);white-space:nowrap}
 .sync[data-st="offline"],.sync[data-st="error"]{background:var(--warn-soft);color:var(--warn)}
