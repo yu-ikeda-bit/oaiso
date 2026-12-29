@@ -250,6 +250,12 @@ tr.click{cursor:pointer}
 .label.gen::before{content:"";position:absolute;left:0;right:0;top:0;height:6%;background:var(--tone)}
 .qrbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;width:min(280px,80vw);aspect-ratio:1;margin:14px auto;display:grid;place-items:center;color:#5b6864;text-align:center;font-size:14px}
 .qrbox svg{width:100%;height:100%;display:block}
+.mrow{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.mrow>input{width:24px;height:24px;flex:none;margin:10px 0 0;accent-color:var(--ai)}
+.mrow.off .mgrid{opacity:.55}
+.mgrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:6px}
+.mgrid>*{width:100%;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 10px;font:inherit;font-size:16px;resize:vertical}
+.mgrid textarea{grid-column:1/-1}
 .lbl-prev{width:54px;height:76px;border:1px dashed var(--line);border-radius:6px;display:grid;place-items:center;overflow:hidden;background:var(--bg)}
 .lbl-prev img{width:100%;height:100%;object-fit:cover}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -1213,6 +1219,7 @@ function viewMenu(){
       <div class="small num" style="text-align:right">${m.variants.map(v => (v.label ? esc(v.label) + " " : "") + yen(v.price)).join("<br>")}</div></button>`).join("")}</div>`).join("");
   const s = D.settings;
   return `<div class="row" style="margin-bottom:4px"><h2 class="grow">メニュー</h2><button class="btn pri sm" data-act="editItem" data-id="">＋ 品目を追加</button></div>
+    <div class="row" style="margin:0 0 8px"><button class="btn sm" data-act="menuPhoto">メニュー表の写真からまとめて登録</button></div>
     <p class="small muted" style="margin:0">「呼び方」に読みがなや略称を入れておくと、音声で聞き取りやすくなります。</p>
     ${(n => n ? `<div class="banner" style="margin:12px 0 0"><span>見本のメニューが${n}品残っています。</span><button class="btn sm" data-act="clearSample">見本をまとめて消す</button></div>` : "")(samplesLeft().length)}
     ${groups || `<div class="empty-note">メニューがありません。</div>`}
@@ -1713,25 +1720,25 @@ function shrinkPhoto(file){
 }
 /* ---------- ラベルの読み取り（worker/label-scan.js を通して Claude に送る） ---------- */
 const scanReady = () => !!(D.settings.scanUrl && D.settings.scanCode);
-function scanImage(file){
+function scanImage(file, size = 1200, q = 0.8){
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file); const img = new Image();
     img.onload = () => {
-      const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight)); const cv = document.createElement("canvas");
+      const k = Math.min(1, size / Math.max(img.naturalWidth, img.naturalHeight)); const cv = document.createElement("canvas");
       cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
       cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
-      res(cv.toDataURL("image/jpeg", 0.8).split(",")[1]);
+      res(cv.toDataURL("image/jpeg", q).split(",")[1]);
     };
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("photo")); };
     img.src = url;
   });
 }
-const SCAN_ERR = {code:"読み取り用の合言葉が違います。設定を確かめてください", setup:"読み取りの設定がまだ終わっていません", credit:"読み取りの残高がなくなりました。店主さんに知らせてください", busy:"混み合っています。少し待ってもう一度撮ってください", photo:"この写真は読み込めません", net:"つながりません。電波を確かめるか、手で入れてください"};
-async function scanLabel(images){
+const SCAN_ERR = {code:"読み取り用の合言葉が違います。設定を確かめてください", setup:"読み取りの設定がまだ終わっていません", credit:"読み取りの残高がなくなりました。店主さんに知らせてください", busy:"混み合っています。少し待ってもう一度撮ってください", photo:"この写真は読み込めません", old:"読み取り役がメニュー表にまだ対応していません。店主さんに、設定手順の「中継役のコード」を貼り直してもらってください", net:"つながりません。電波を確かめるか、手で入れてください"};
+async function scanLabel(images, kind){
   if (!navigator.onLine) throw new Error("net");
-  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 60000);
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), kind ? 180000 : 60000);
   try {
-    let res; try { res = await fetch(D.settings.scanUrl, {method:"POST", headers:{"content-type":"application/json", "x-staff-code":D.settings.scanCode}, body:JSON.stringify({images}), signal:ac.signal}); } catch(e){ throw new Error("net"); }
+    let res; try { res = await fetch(D.settings.scanUrl, {method:"POST", headers:{"content-type":"application/json", "x-staff-code":D.settings.scanCode}, body:JSON.stringify({images, kind}), signal:ac.signal}); } catch(e){ throw new Error("net"); }
     const v = await res.json().catch(() => ({})); if (!res.ok) throw new Error(v.error || "failed");
     return v;
   } finally { clearTimeout(timer); }
@@ -1740,10 +1747,153 @@ function autoLabel(it){
   const g = it && guessSake([it.name, ...(it.alias || [])]);
   return g ? `自動：${prefFull(g.pref)}（銘柄から判定）` : "自動（銘柄から判定できません）";
 }
+/* ---------- メニュー表の写真から、まとめて登録 ----------
+   受け取る形：{tax:"in"|"ex"|"", items:[{cat, name, aliases:[], prices:[{label, price}], unsure}]}
+   「メニュー表読み取り」のページでコピーしたもの（oaisoMenu:1 付き）か、読み取り役（worker）の返事 */
+function parseVariants(text){
+  return text.split(/\n/).map(s => s.trim()).filter(Boolean).map(s => {
+    const m = s.normalize("NFKC").match(/^(.*?)[\s:：]*([\d,]+)\s*円?$/); if (!m) return null;
+    const label = m[1].trim(); return {label, price:+m[2].replace(/,/g, ""), go:goOf(label)};
+  }).filter(Boolean);
+}
+const variantText = vs => vs.map(v => v.label ? `${v.label} ${v.price}` : String(v.price)).join("\n");
+function tidyMenu(o){
+  if (!o || !Array.isArray(o.items)) return null;
+  const s = (v, n) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "", seen = new Map();
+  for (const x of o.items.slice(0, 400)) {
+    const name = x && s(x.name, 80); if (!name) continue;
+    const prices = (Array.isArray(x.prices) ? x.prices : []).slice(0, 12).map(p => ({label:s(p && p.label, 20), price:Math.round(+(p && p.price))})).filter(p => p.price > 0 && p.price < 1e7);
+    const old = seen.get(norm(name));
+    /* 2枚の写真に同じ品が写っていたら1つにする。値段が違えば確かめてもらう */
+    if (old) { if (!old.prices.length) old.prices = prices; else if (prices.length && stable(prices) !== stable(old.prices)) old.unsure = true; continue; }
+    seen.set(norm(name), {name, cat:s(x.cat, 20) || "その他", aliases:(Array.isArray(x.aliases) ? x.aliases : []).map(a => s(a, 30)).filter(Boolean).slice(0, 5), prices, unsure:!!x.unsure});
+  }
+  return seen.size ? {tax:o.tax === "ex" || o.tax === "in" ? o.tax : "", items:[...seen.values()]} : null;
+}
+function readMenuText(t){ let o; try { o = JSON.parse(String(t).trim()); } catch(e){ return null; } return o && o.oaisoMenu === 1 ? tidyMenu(o) : null; }
+function menuPhotoSheet(){
+  const ready = scanReady();
+  openSheet(`<h2>メニュー表からまとめて登録</h2><p>お店のメニュー表を写真で読み取り、品目と値段をまとめて登録します。登録の前に、一覧で確かめて直せます。</p>
+    ${ready ? `<div class="scan"><label class="btn pri" for="mpC">メニュー表を撮る</label><input type="file" id="mpC" accept="image/*" capture="environment" hidden>
+      <label class="btn" for="mpF">写真を選ぶ（何枚でも）</label><input type="file" id="mpF" accept="image/*" multiple hidden></div>
+      <p class="small" id="mpS" role="status"></p><h3>別のページで読み取ったとき</h3>` : ""}
+    <p class="small muted">「メニュー表読み取り」のページで写真を読み取って「コピーする」を押し、ここに貼ってください。</p>
+    <div class="row"><button class="btn${ready ? "" : " pri"}" data-paste>コピーした内容を貼る</button></div>
+    <div class="field" id="mpT" hidden><label for="mpI">この欄を長押しして「ペースト」を押してください</label><textarea id="mpI" rows="3"></textarea></div>
+    <div class="acts"><button class="btn" data-x>やめる</button></div>`, el => {
+    const NOT = "読み取った内容が見つかりません。「メニュー表読み取り」でコピーしてから、もう一度押してください";
+    const take = t => { const m = readMenuText(t); if (m) menuReviewSheet(m); else toast(NOT); };
+    $("[data-x]", el).onclick = closeSheet;
+    $("[data-paste]", el).onclick = async () => {
+      let t; try { t = await navigator.clipboard.readText(); } catch(e){ $("#mpT", el).hidden = false; $("#mpI", el).focus(); return; }
+      if (el.isConnected) take(t);
+    };
+    $("#mpI", el).oninput = e => { if (e.target.value.trim()) take(e.target.value); };
+    if (!ready) return;
+    const st = $("#mpS", el), ins = [$("#mpC", el), $("#mpF", el)];
+    const run = async files => {
+      if (!files.length) return;
+      ins.forEach(i => i.disabled = true); st.style.color = "";
+      const got = {tax:"", items:[]}, taxes = new Set(); let bad = "", failed = 0;
+      for (let i = 0; i < files.length && el.isConnected; i++) {
+        st.textContent = `${files.length}枚のうち${i + 1}枚目を読み取っています…（品数が多いと1〜2分かかります）`;
+        try {
+          const v = await scanLabel([await scanImage(files[i], 1568, 0.85).catch(() => { throw new Error("photo"); })], "menu");
+          if (!Array.isArray(v.items)) throw new Error("old");
+          got.items.push(...v.items); if (v.tax && v.items.length) taxes.add(v.tax);
+        } catch(e){ failed++; bad = SCAN_ERR[e.message] || "読み取れませんでした。明るい所で、正面から撮り直してください"; }
+      }
+      if (!el.isConnected) return;
+      ins.forEach(i => { i.disabled = false; i.value = ""; });
+      if (taxes.size === 1) got.tax = [...taxes][0];
+      const m = tidyMenu(got);
+      if (m) { menuReviewSheet(m, (taxes.size > 1 ? "税抜の写真と税込の写真が混ざっています。値段が税込になっているか確かめてください。" : "") + (failed ? `${failed}枚は読み取れませんでした（${bad}）。登録した後に、その写真だけもう一度読み取ってください。` : "")); return; }
+      st.style.color = "var(--warn)"; st.textContent = bad || "品目が見つかりませんでした。明るい所で、正面から撮り直してください";
+    };
+    ins.forEach(i => i.onchange = e => run([...e.target.files]));
+  });
+}
+/* 登録する前の一覧。もうある品目は値段だけを直し、呼び方・写真・産地はそのまま残す */
+function menuReviewSheet(m, note){
+  const TAX = 1.1, up = vs => vs.map(v => ({...v, price:Math.floor(Math.round(v.price * TAX * 100) / 100)}));
+  let ex = m.tax === "ex";
+  const same = (a, b) => stable(a.map(v => [norm(v.label), v.price])) === stable(b.map(v => [norm(v.label), v.price]));
+  const find = name => D.menu.find(x => norm(x.name) === norm(name));
+  const alike = r => D.menu.find(x => norm(x.name) !== norm(r.name) && (x.alias || []).some(a => norm(a) === norm(r.name)));
+  const rows = m.items.map((x, i) => { const auto = variantText(ex ? up(x.prices) : x.prices); return {...x, i, auto, text:auto, on:null}; });
+  const cats = [...new Set(["日本酒","ドリンク","料理", ...D.menu.map(x => x.cat), ...rows.map(r => r.cat)])];
+  /* 印を付けるか：手で押していなければ、変わるところがある品目だけに付ける */
+  const state = r => {
+    const vs = parseVariants(r.text), old = find(r.name);
+    if (!r.name.trim() || !vs.length) return {vs, old, ok:false, on:false, chip:"値段を入れてください", warn:true};
+    if (old && same(vs, old.variants)) return {vs, old, ok:true, on:r.on === true, chip:"もう登録済み"};
+    const near = !old && alike(r);
+    return {vs, old, ok:true, on:r.on !== false, chip:old ? "値段を直す：いまは " + old.variants.map(v => (v.label ? v.label + " " : "") + yen(v.price)).join("／") : near ? `新しく登録（「${near.name}」と同じなら印を外してください）` : "新しく登録", warn:!!near || r.unsure};
+  };
+  const row = r => `<div class="mrow" data-r="${r.i}"><input type="checkbox" aria-label="登録する"><div class="grow">
+      <div class="mgrid"><input data-f="name" aria-label="名前" value="${esc(r.name)}"><input data-f="cat" aria-label="分類" list="mrCats" value="${esc(r.cat)}"><textarea data-f="text" aria-label="値段" rows="${Math.max(1, r.prices.length)}" placeholder="値段">${esc(r.text)}</textarea></div>
+      <span class="small" data-chip></span></div></div>`;
+  openSheet(`<h2>読み取った品目を確かめる</h2>${note ? `<p class="banner">${esc(note)}</p>` : ""}
+    <p class="small muted">印の付いた品目を登録します。名前・分類・値段はここで直せます。値段は税込で、量があれば「一合 1400」のように1行ずつ書きます。</p>
+    <div class="field"><label><input type="checkbox" id="mrTax" ${ex ? "checked" : ""}> メニュー表の値段は税抜なので、10%を足す${ex ? "（税抜と書いてありました）" : ""}</label></div>
+    <datalist id="mrCats">${cats.map(c => `<option value="${esc(c)}">`).join("")}</datalist>
+    ${rows.map(row).join("")}
+    <div class="acts" style="position:sticky;bottom:-18px;background:var(--surface);padding:12px 0"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok></button></div>`, el => {
+    el.classList.add("wide");
+    const ok = $("[data-ok]", el), boxOf = r => $(`[data-r="${r.i}"]`, el);
+    const draw = () => {
+      let n = 0;
+      for (const r of rows) {
+        const s = state(r), b = boxOf(r), c = $("[data-chip]", b), k = $("input[type=checkbox]", b);
+        k.checked = s.on; k.disabled = !s.ok; b.classList.toggle("off", !s.on); if (s.on) n++;
+        c.textContent = (r.unsure && s.ok ? "読み取りに自信がありません・" : "") + s.chip; c.style.color = s.warn || (r.unsure && s.ok) ? "var(--warn)" : "var(--muted)";
+      }
+      ok.disabled = !n; ok.textContent = n ? `${n}品を登録する` : "登録する品目がありません";
+    };
+    for (const r of rows) {
+      const b = boxOf(r);
+      $("input[type=checkbox]", b).onchange = e => { r.on = e.target.checked; draw(); };
+      b.querySelectorAll("[data-f]").forEach(i => i.oninput = () => { r[i.dataset.f] = i.value; draw(); });
+    }
+    /* 税抜の切り替えは、手で直した値段には触らない */
+    $("#mrTax", el).onchange = e => { ex = e.target.checked; for (const r of rows) { const v = variantText(ex ? up(r.prices) : r.prices); if (r.text === r.auto) { r.text = v; $("[data-f=text]", boxOf(r)).value = v; } r.auto = v; } draw(); };
+    draw();
+    $("[data-x]", el).onclick = closeSheet;
+    ok.onclick = () => {
+      const pick = rows.map(r => ({r, s:state(r)})).filter(x => x.s.on);
+      const names = pick.map(x => norm(x.r.name)), dup = pick.find((x, i) => names.indexOf(names[i]) !== i);
+      if (dup) { toast(`「${dup.r.name.trim()}」が2つあります。片方の印を外してください`); return; }
+      const undo = clean({menu:D.menu, past:D.past}); let add = 0, fix = 0;
+      /* 呼び方は、ほかの品目と重なると声の注文で取り違えるので、重ならないものだけ付ける */
+      const used = {}; const use = a => { const k = norm(a); used[k] = (used[k] || 0) + 1; };
+      for (const x of D.menu) for (const a of [x.name, ...(x.alias || [])]) use(a);
+      for (const {r, s} of pick) if (!s.old) for (const a of new Set([r.name, ...r.aliases].map(norm))) use(a);
+      for (const {r, s} of pick) {
+        if (s.old) { s.old.variants = s.vs; s.old.own = true; fix++; continue; }
+        const name = r.name.trim(), alias = [...new Map(r.aliases.map(a => [norm(a), a])).entries()].filter(([k]) => k && k !== norm(name) && used[k] === 1).map(([, a]) => a);
+        const old = D.past.find(x => norm(x.name) === norm(name));
+        if (old) { D.past = D.past.filter(x => x !== old); delete old.gone; Object.assign(old, {own:true, cat:r.cat.trim() || "その他", variants:s.vs}); D.menu.push(old); }
+        else D.menu.push({id:uid(), own:true, name, cat:r.cat.trim() || "その他", alias, variants:s.vs});
+        add++;
+      }
+      D.sampleMenu = false; buildIndex(); save(); closeSheet(); render();
+      toast([add ? `${add}品を登録` : "", fix ? `${fix}品の値段を直し` : ""].filter(Boolean).join("、") + "ました", () => {
+        /* 登録した後にほかの操作で変わった品目は戻さない */
+        const was = new Map(undo.menu.map(x => [x.id, x])), pastIds = new Set(undo.past.map(x => x.id)), done = new Set(pick.map(x => norm(x.r.name)));
+        const mine = D.menu.filter(x => done.has(norm(x.name)));
+        for (const x of mine) {
+          if (was.has(x.id)) { x.variants = was.get(x.id).variants; if (!was.get(x.id).own) delete x.own; }
+          else { D.menu = D.menu.filter(y => y !== x); if (pastIds.has(x.id) || wasOrdered(x.id)) { x.gone = true; D.past.push(x); } }
+        }
+        buildIndex(); save(); render();
+      });
+    };
+  });
+}
 function itemSheet(it){
   const isNew = !it;
   const cats = [...new Set(["日本酒","ドリンク","料理", ...D.menu.map(m => m.cat)])];
-  const vtext = it ? it.variants.map(v => v.label ? `${v.label} ${v.price}` : String(v.price)).join("\n") : "";
+  const vtext = it ? variantText(it.variants) : "";
   openSheet(`<h2>${isNew ? "品目を追加" : "品目を編集"}</h2>
     ${isNew && scanReady() ? `<div class="scan"><label class="btn pri" for="miScan">ラベルを撮って読み取る</label><input type="file" id="miScan" accept="image/*" capture="environment" hidden>
       <label class="btn" for="miBack" id="miBackB" hidden>裏ラベルも撮る（蔵元・産地がわかります）</label><input type="file" id="miBack" accept="image/*" capture="environment" hidden>
@@ -1793,10 +1943,7 @@ function itemSheet(it){
     }
     $("[data-ok]", el).onclick = () => {
       const name = $("#miN", el).value.trim(); if (!name) { toast("名前を入れてください"); return; }
-      const variants = $("#miV", el).value.split(/\n/).map(s => s.trim()).filter(Boolean).map(s => {
-        const m = s.normalize("NFKC").match(/^(.*?)[\s:：]*([\d,]+)\s*円?$/); if (!m) return null;
-        const label = m[1].trim(); return {label, price:+m[2].replace(/,/g, ""), go:goOf(label)};
-      }).filter(Boolean);
+      const variants = parseVariants($("#miV", el).value);
       if (!variants.length) { toast("値段を入れてください（例：一合 1400）"); return; }
       const alias = $("#miA", el).value.split(/[,、，]/).map(s => s.trim()).filter(Boolean);
       let o = it || {id:uid()}, back = false;
@@ -1904,6 +2051,7 @@ document.addEventListener("click", e => {
   else if (a === "showCust") custDetail(D.customers.find(c => c.id === b.dataset.id));
   else if (a === "pastItem") pastSheet(D.past.find(m => m.id === b.dataset.id));
   else if (a === "clearSample") clearSampleSheet();
+  else if (a === "menuPhoto") menuPhotoSheet();
   else if (a === "editItem") itemSheet(D.menu.find(m => m.id === b.dataset.id) || null);
   else if (a === "saveSettings") {
     const s = D.settings;
