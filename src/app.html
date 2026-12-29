@@ -466,8 +466,8 @@ function sakeLog(custId, sales){
   for (const s of [...sales].sort((a, b) => a.closedAt - b.closedAt)) for (const l of linesFor(s, custId)) {
     const o = lineOrigin(l); if (!o) continue;
     const key = l.itemId || l.name;
-    const c = cards[key] || (cards[key] = {key, itemId:l.itemId, name:l.name, pref:o.pref, brewery:o.brewery, first:s.closedAt, firstBiz:s.biz, last:s.closedAt, lastBiz:s.biz, cups:0, go:0, visits:new Set()});
-    c.cups += l.qty; c.go += (l.go || 0) * l.qty; c.last = s.closedAt; c.lastBiz = s.biz; c.visits.add(s.id);
+    const c = cards[key] || (cards[key] = {key, itemId:l.itemId, name:l.name, pref:o.pref, brewery:o.brewery, first:s.closedAt, firstBiz:s.biz, last:s.closedAt, lastBiz:s.biz, cups:0, go:0, visits:new Set(), days:{}});
+    c.cups += l.qty; c.go += (l.go || 0) * l.qty; c.last = s.closedAt; c.lastBiz = s.biz; c.visits.add(s.id); c.days[s.biz] = (c.days[s.biz] || 0) + l.qty;
     (prefs[o.pref] || (prefs[o.pref] = new Set())).add(key);
   }
   const list = Object.values(cards).sort((a, b) => a.first - b.first);
@@ -808,9 +808,10 @@ function cardPage(c, sales){
     const it = findItem(x.itemId); let ph = "";
     if (it && it.label) { ph = hash(it.label); photos[it.id] = {h:ph, label:it.label}; }
     else if (it && it.lb && had[it.id]) { ph = had[it.id]; photos[it.id] = {h:ph}; }  /* この端末で写真を読めていないだけなら、載せてある写真を残す */
-    return {key:x.key, itemId:x.itemId || "", no:x.no, name:x.name, pref:x.pref, brewery:x.brewery || "", cups:x.cups, go:x.go, firstBiz:x.firstBiz, lastBiz:x.lastBiz, rank:x.rank, ph};
+    return {key:x.key, itemId:x.itemId || "", no:x.no, name:x.name, pref:x.pref, brewery:x.brewery || "", cups:x.cups, go:x.go, firstBiz:x.firstBiz, lastBiz:x.lastBiz, rank:x.rank, days:x.days, ph};
   });
-  return {data:{v:1, name:c.cardName || c.name, cards}, photos};
+  /* shop・who・days は、お客さん用のほろめぐり（horo/）が記録を取り込むときに使う。who はQRを作り直しても変わらないお客さんの印 */
+  return {data:{v:1, name:c.cardName || c.name, shop:D.settings.shopName || "", who:hash("who:" + c.id), cards}, photos};
 }
 function readDrops(){ try { return JSON.parse(localStorage.getItem(CARD_DROP)) || []; } catch(e){ return []; } }
 function writeDrops(l){ try { localStorage.setItem(CARD_DROP, JSON.stringify(l)); } catch(e){} }
@@ -853,18 +854,20 @@ function qrSheet(c){
   if (!c.card) {
     openSheet(`<h2>${esc(c.name)}さん専用のQR</h2><p>読み取ると、お客さんのスマホで自分のほろめぐり（地図とお酒カード）を見られます。飲んだお酒の名前・杯数・日付が載り、金額・メモ・ほかの方の記録は載りません。</p>
       <div class="field"><label for="qrN">ページに出す名前（お客さんに見えます）</label><input id="qrN" value="${esc(c.cardName || c.name)}"></div>
+      ${shopField()}
       <p class="small muted">QRやリンクを受け取った人はだれでも見られるので、ご本人にだけ渡してください。</p>
       <div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok>QRを作る</button></div>`, el => {
       $("[data-x]", el).onclick = () => custDetail(c);
-      $("[data-ok]", el).onclick = () => { setCardName(c, $("#qrN", el).value); c.card = newCardToken(); save(); qrSheet(c); };
+      $("[data-ok]", el).onclick = () => { setCardName(c, $("#qrN", el).value); setShopName($("#qrS", el).value); c.card = newCardToken(); save(); qrSheet(c); };
     });
     return;
   }
   const id = c.id, token = c.card; let timer = null;
   openSheet(`<h2>${esc(c.cardName || c.name)}さん専用のQR</h2><div class="qrbox" id="qrBox">準備しています…</div>
-    <p class="small muted" style="text-align:center">お客さんのスマホのカメラで読み取ってもらってください。お会計のたびに中身も新しくなります。</p>
+    <p class="small muted" style="text-align:center">お客さんのスマホのカメラで読み取ってもらってください。お会計のたびに中身も新しくなります。お客さんが自分の「ほろめぐり」とつなぐと、飲んだお酒がそちらにも入ります。</p>
     <div class="row" style="justify-content:center"><button class="btn" data-send disabled>リンクを送る</button></div>
     <div class="field"><label for="qrN">ページに出す名前（お客さんに見えます）</label><input id="qrN" value="${esc(c.cardName || c.name)}"></div>
+    ${shopField()}
     <div class="acts"><button class="btn danger" data-stop>見せるのをやめる</button><button class="btn" data-new>QRを作り直す</button><button class="btn pri" data-x>閉じる</button></div>`, el => {
     const cur = () => D.customers.find(x => x.id === id && x.card === token);
     const since = Date.now(); let tried = false;
@@ -883,6 +886,7 @@ function qrSheet(c){
     timer = setInterval(draw, 300); draw();
     $("[data-x]", el).onclick = closeSheet;
     $("#qrN", el).onchange = e => { const x = cur(); if (x) { setCardName(x, e.target.value); save(); toast("ページに出す名前を変えました"); } };
+    $("#qrS", el).onchange = e => { setShopName(e.target.value); save(); toast("お店の名前を保存しました"); };
     $("[data-send]", el).onclick = async () => {
       const x = cur(); if (!x) return; const url = cardUrl(x);
       if (navigator.share) { try { await navigator.share({title:"ほろめぐり", url}); return; } catch(e){ if (e.name === "AbortError") return; } }
@@ -892,6 +896,8 @@ function qrSheet(c){
     $("[data-new]", el).onclick = () => confirmSheet("QRを作り直しますか？", "いまのQRとリンクは見られなくなり、新しいQRに変わります。", "作り直す", () => { const x = cur(); if (x) { dropCard(x); x.card = newCardToken(); save(); qrSheet(x); } });
   }, () => clearInterval(timer));
 }
+const shopField = () => `<div class="field"><label for="qrS">お店の名前（お客さんの記録に「飲んだ所」として入ります）</label><input id="qrS" maxlength="40" value="${esc(D.settings.shopName || "")}"></div>`;
+function setShopName(v){ D.settings.shopName = v.trim().slice(0, 40); }
 function setCardName(c, v){ v = v.trim(); if (v && v !== c.name) c.cardName = v; else delete c.cardName; }
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
@@ -1198,6 +1204,7 @@ function viewMenu(){
     ${groups || `<div class="empty-note">メニューがありません。</div>`}
     ${D.past.length ? `<h3>前に出していた品目</h3><p class="small muted" style="margin:0 0 6px">お客さんのお酒カードには、写真と産地が残っています。また仕入れたら「また出す」で戻せます。</p><div class="list">${D.past.map(m => `<button data-act="pastItem" data-id="${m.id}"><div class="grow"><b>${esc(m.name)}</b><div class="small muted">${esc(m.cat)}${m.label ? "・写真あり" : ""}</div></div><span class="small" style="color:var(--ai);font-weight:700">また出す ›</span></button>`).join("")}</div>` : ""}
     <h2 style="margin-top:28px">設定</h2>
+    <div class="field"><label for="setShop">お店の名前（専用QRのお客さんに見えます）</label><input id="setShop" maxlength="40" value="${esc(s.shopName || "")}"></div>
     <div class="field"><label for="setMode">伝票の付け方</label><select id="setMode"><option value="name" ${nameMode() ? "selected" : ""}>お客様の名前で付ける</option><option value="table" ${nameMode() ? "" : "selected"}>卓番で付ける</option></select></div>
     <div class="field" ${nameMode() ? "hidden" : ""}><label for="setTables">卓・席の名前（カンマ区切り）</label><input id="setTables" value="${esc(D.tables.join(","))}"></div>
     <div class="field"><label for="setOtoshi">お通しとして扱う品目</label><select id="setOtoshi"><option value="">なし</option>${D.menu.map(m => `<option ${m.name === s.otoshiName ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></div>
@@ -1894,6 +1901,7 @@ document.addEventListener("click", e => {
     if (su && sc.length < 20) { toast("ラベル読み取り用の合言葉は20文字以上にしてください"); return; }
     const tables = $("#setTables").value.split(/[,、，]/).map(x => x.trim()).filter(Boolean);
     if (tables.length) D.tables = [...new Set(tables)];
+    setShopName($("#setShop").value);
     s.otoshiName = $("#setOtoshi").value; s.autoOtoshi = $("#setAutoOtoshi").checked;
     s.idleMin = Math.max(5, +$("#setIdle").value || 40); s.cutoff = Math.min(12, Math.max(0, +$("#setCutoff").value || 0));
     s.autoConfirm = $("#setAuto").checked; s.confirmSec = Math.min(15, Math.max(1, +$("#setSec").value || 4)); s.speak = $("#setSpeak").checked; s.scanUrl = su; s.scanCode = sc;

@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="ほろめぐり">
 <title>ほろめぐり</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script>/* iPhone はホーム画面に入れると Safari の保存内容を引き継がない。読み取りの設定が付いたリンクは、そのままの形で追加されるように manifest を外す */
-if (/^#r=/.test(location.hash) && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))) document.querySelector('link[rel="manifest"]').remove();</script>
+<script>/* iPhone はホーム画面に入れると Safari の保存内容を引き継がない。読み取りの設定やお店のQRが付いたリンクは、そのままの形で追加されるように manifest を外す */
+if (/^#[rs]=/.test(location.hash) && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))) document.querySelector('link[rel="manifest"]').remove();</script>
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,6 +35,8 @@ input,select,textarea{font-size:16px}
 .two .field select{width:100%}
 .zoom{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column}
 .zoom div:first-child{flex:1;overflow:auto;display:grid;place-items:center}
+.zoom video{width:100%;height:100%;object-fit:cover}.zoom p{margin:0;padding:14px 16px 0;text-align:center}
+.zoom .btn:not(.pri){background:#fff;color:#15202b;border-color:#fff}
 .zoom .row{padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));justify-content:center}
 .spec{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0 0}.spec dt{color:var(--muted)}.spec dd{margin:0;overflow-wrap:anywhere}
 .sug{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -74,7 +76,8 @@ const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => 
 /*@shared*/
 const KEY = "horo-data-v1", IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const uid = () => [...crypto.getRandomValues(new Uint8Array(10))].map(x => x.toString(16).padStart(2, "0")).join("");
-const today = () => { const d = new Date(Date.now() - 5 * 3600e3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };  /* 朝5時までは前の日の分にする */
+const today = () => dayOf(Date.now());
+const dayOf = ts => { const d = new Date(ts - 5 * 3600e3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };  /* 朝5時までは前の日の分にする */
 
 /* ---------- 保存（記録は localStorage、写真は IndexedDB） ---------- */
 const photos = {};
@@ -86,12 +89,28 @@ const specOf = o => Object.fromEntries(SPEC.map(([k, , , unit]) => { const v = t
 const kindIn = name => KINDS.find(k => String(name).includes(k)) || "";
 /* 裏ラベルの写真は、記録の番号に -b を付けて表と同じ場所に置く */
 const backId = id => id + "-b";
+/* お店のお会計から入った記録に付く印：id=お客さん|品目|日、n・p・b・c・l=お店が載せた名前・県・蔵元・杯数・店名、ph=写真の印 */
+function tidySrc(x){
+  if (!x || typeof x.id !== "string" || !x.id || x.id.length > 200) return null; const s = (v, n) => String(v || "").slice(0, n), i = (v, a, b) => Math.min(b, Math.max(a, Math.trunc(+v) || 0));
+  return {id:x.id, n:s(x.n, 80), p:i(x.p, 0, 47), b:s(x.b, 60), c:i(x.c, 1, 99), l:s(x.l, 60), ph:/^[0-9a-z]{1,20}$/.test(x.ph) ? x.ph : ""};
+}
+/* その記録に使う写真の番号。自分で撮った写真が先、なければお店の写真 */
+const photoKey = d => photos[d.id] ? d.id : d.src && d.src.ph && photos["s-" + d.src.ph] ? "s-" + d.src.ph : "";
 function tidyDrink(d){
   const day = /^\d{4}-\d{2}-\d{2}$/.test(d.day) ? d.day : today(), int = (v, a, b) => Math.min(b, Math.max(a, Math.trunc(+v) || 0));
+  const src = tidySrc(d.src), apart = Array.isArray(d.apart) ? d.apart.filter(x => typeof x === "string").slice(-20) : [];
   return {id:/^[0-9a-f]{20}$/.test(d.id) ? d.id : uid(), name:String(d.name || "").slice(0, 80), pref:int(d.pref, 0, 47), brewery:String(d.brewery || "").slice(0, 60), day,
-    cups:int(d.cups, 1, 99), place:String(d.place || "").slice(0, 60), memo:String(d.memo || "").slice(0, 500), rate:int(d.rate, 0, 5), at:+d.at || Date.now(), ph:!!d.ph, ...specOf(d)};
+    cups:int(d.cups, 1, 99), place:String(d.place || "").slice(0, 60), memo:String(d.memo || "").slice(0, 500), rate:int(d.rate, 0, 5), at:+d.at || Date.now(), ph:!!d.ph, ...specOf(d), ...(src ? {src} : {}), ...(apart.length ? {apart} : {})};
 }
-function tidy(o){ o = o || {}; const s = o.settings || {}; return {started:!!o.started, name:String(o.name || "").slice(0, 20), drinks:(Array.isArray(o.drinks) ? o.drinks : []).filter(d => d && d.name).map(tidyDrink), settings:{scanUrl:String(s.scanUrl || ""), scanCode:String(s.scanCode || "")}}; }
+function tidyShop(x){ return {t:x.t, who:/^[0-9a-z]{1,20}$/.test(x.who) ? x.who : "", name:String(x.name || "").slice(0, 40), on:!!x.on, gone:!!x.gone, at:+x.at || 0}; }
+function tidy(o){
+  o = o || {}; const s = o.settings || {}, list = v => Array.isArray(v) ? v : [], seen = new Set();
+  return {started:!!o.started, name:String(o.name || "").slice(0, 20),
+    drinks:list(o.drinks).filter(d => d && d.name).map(tidyDrink).filter(d => !d.src || !seen.has(d.src.id) && seen.add(d.src.id)),
+    shops:list(o.shops).filter(x => x && TOKEN.test(x.t)).map(tidyShop), hide:list(o.hide).filter(x => typeof x === "string").slice(-3000),
+    settings:{scanUrl:String(s.scanUrl || ""), scanCode:String(s.scanCode || "")}};
+}
+const TOKEN = /^[0-9a-f]{32}$/;
 let D; try { D = tidy(JSON.parse(localStorage.getItem(KEY))); } catch(e){ D = tidy(); }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(D)); return true; } catch(e){ toast("保存できませんでした。スマホの空き容量を確かめてください"); return false; } }
 /* 読み取りの設定が付いたリンク：#r=<Workerの名前>|<合言葉>。送り先は workers.dev だけ */
@@ -108,6 +127,8 @@ async function loadPhotos(){
   const st = (await db()).transaction("photo").objectStore("photo");
   const get = q => new Promise((res, rej) => { q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
   const [k, v] = await Promise.all([get(st.getAllKeys()), get(st.getAll())]); k.forEach((x, i) => { photos[x] = v[i]; });
+  const used = new Set(D.drinks.map(d => d.src ? "s-" + d.src.ph : "")), old = k.filter(x => x.startsWith("s-") && !used.has(x));  /* もう使っていないお店の写真 */
+  if (old.length) { old.forEach(x => delete photos[x]); photoTx(s => old.forEach(x => s.delete(x))).catch(() => {}); }
 }
 
 /* ---------- 銘柄の候補 ---------- */
@@ -136,7 +157,7 @@ function cardsOf(){
   for (const d of [...D.drinks].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.at - b.at)) {
     const k = norm(d.name); let c = m.get(k);
     if (!c) m.set(k, c = {key:k, itemId:"", no:m.size + 1, name:d.name, pref:0, brewery:"", cups:0, go:0, firstBiz:d.day, lastBiz:d.day, ids:[], spec:specOf({}), back:""});
-    c.cups += d.cups; c.lastBiz = d.day; c.ids.push(d.id); if (d.pref) c.pref = d.pref; if (d.brewery) c.brewery = d.brewery; if (photos[d.id]) c.itemId = d.id; if (photos[backId(d.id)]) c.back = photos[backId(d.id)];
+    c.cups += d.cups; c.lastBiz = d.day; c.ids.push(d.id); if (d.pref) c.pref = d.pref; if (d.brewery) c.brewery = d.brewery; if (photoKey(d)) c.itemId = photoKey(d); if (photos[backId(d.id)]) c.back = photos[backId(d.id)];
     for (const [f] of SPEC) if (d[f]) c.spec[f] = d[f];
   }
   const l = [...m.values()]; l.forEach(c => { c.rank = c.cups >= 10 ? 3 : c.cups >= 3 ? 2 : 1; }); return l;
@@ -164,12 +185,12 @@ const who = () => D.name ? `${D.name}さんの` : "わたしの";
 function drawMap(cards, fill){
   const here = sel ? cards.filter(c => c.pref === sel) : [], n = Object.keys(fill).length;
   $("#page").innerHTML = `<h1>${esc(who())}ほろめぐり</h1>
-    <div class="kpis"><div class="kpi main"><span>制覇した都道府県</span><b class="num">${n}<small> / 47</small></b></div><div class="kpi"><span>集めたお酒カード</span><b class="num">${cards.length}枚</b></div></div>
+    ${dupBar()}<div class="kpis"><div class="kpi main"><span>制覇した都道府県</span><b class="num">${n}<small> / 47</small></b></div><div class="kpi"><span>集めたお酒カード</span><b class="num">${cards.length}枚</b></div></div>
     <div class="mapwrap">${jpMapSvg(fill, {sel})}</div>
     <p class="small muted" style="margin:4px 0 0;text-align:center">${sel ? `<b>${esc(prefFull(sel))}</b>：${here.length ? here.map(c => esc(c.name)).join("、") : "まだ飲んでいません"}` : cards.length ? "県を押すと、そこのお酒が見られます。" : "下の「飲んだ ＋」から、最初の1杯を記録しましょう。"}</p>
     ${here.length ? `<div class="cards" style="margin-top:12px">${here.map(c => sakeCard(c)).join("")}</div>` : ""}`;
   $$(".jpmap path").forEach(p => p.onclick = () => { const k = +p.dataset.pref; sel = k === sel ? null : k; draw(); });
-  wireCards(cards);
+  wireCards(cards); wireDup();
 }
 function wireCards(cards){ $$("#page [data-card]").forEach(b => b.onclick = () => openCard(cards.find(c => c.key === b.dataset.card))); }
 function drawCards(cards){
@@ -179,8 +200,8 @@ function drawCards(cards){
 }
 function drawList(){
   const l = [...D.drinks].sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : b.at - a.at);
-  $("#page").innerHTML = `<h1>記録</h1>${l.length ? `<div class="list">${l.map(d => `<button data-id="${d.id}"><span class="rec">${photos[d.id] ? `<img class="th" src="${esc(photos[d.id])}" alt="">` : `<span class="th">${esc(PREFS[d.pref] || "")}</span>`}<span class="grow"><b>${esc(d.name)}</b><br><span class="small muted">${esc([dateLabel(d.day), d.cups + "杯", d.place, d.rate ? "★".repeat(d.rate) : ""].filter(Boolean).join("・"))}</span>${d.pref ? "" : `<br><span class="small" style="color:var(--warn)">産地を入れると地図に入ります</span>`}</span></span></button>`).join("")}</div>` : `<div class="empty-note">まだ記録がありません。</div>`}`;
-  $$("#page [data-id]").forEach(b => b.onclick = () => edit(D.drinks.find(d => d.id === b.dataset.id)));
+  $("#page").innerHTML = `<h1>記録</h1>${dupBar()}${l.length ? `<div class="list">${l.map(d => `<button data-id="${d.id}"><span class="rec">${photoKey(d) ? `<img class="th" src="${esc(photos[photoKey(d)])}" alt="">` : `<span class="th">${esc(PREFS[d.pref] || "")}</span>`}<span class="grow"><b>${esc(d.name)}</b><br><span class="small muted">${esc([dateLabel(d.day), d.cups + "杯", d.place, d.rate ? "★".repeat(d.rate) : ""].filter(Boolean).join("・"))}</span>${d.pref ? "" : `<br><span class="small" style="color:var(--warn)">産地を入れると地図に入ります</span>`}</span></span></button>`).join("")}</div>` : `<div class="empty-note">まだ記録がありません。</div>`}`;
+  $$("#page [data-id]").forEach(b => b.onclick = () => edit(D.drinks.find(d => d.id === b.dataset.id))); wireDup();
 }
 function openCard(c){
   if (!c) return;
@@ -259,14 +280,14 @@ function useLabels(l){
 let lastPlace = "";
 function edit(old, preset, shot){
   const d = old ? {...old} : {id:uid(), name:"", pref:0, brewery:"", day:today(), cups:1, place:lastPlace, memo:"", rate:0, at:Date.now(), ph:false, ...specOf({}), ...preset};
-  const was = {f:old && photos[old.id] || "", b:old && photos[backId(old.id)] || ""}, pic = {f:shot && shot.f || was.f, b:shot && shot.b || was.b}, raw = {};
+  const was = {f:old && photos[photoKey(old)] || "", b:old && photos[backId(old.id)] || ""}, pic = {f:shot && shot.f || was.f, b:shot && shot.b || was.b}, raw = {};
   const auto = {pref:0, brewery:"", name:""}; let busy = 0, loading = 0;
   /* Android の写真選びにはカメラが出ないので、撮るボタンと選ぶボタンを分ける */
   const slot = (k, label) => `<div><div data-shot="${k}"></div><div class="pick"><label class="btn sm" for="cam_${k}">撮る</label><label class="btn sm" for="lib_${k}">選ぶ</label></div>
       <input type="file" id="cam_${k}" data-pic="${k}" accept="image/*" capture="environment" aria-label="${label}を撮る" hidden><input type="file" id="lib_${k}" data-pic="${k}" accept="image/*" aria-label="${label}の写真を選ぶ" hidden></div>`;
   const kinds = !d.kind || KINDS.includes(d.kind) ? KINDS : [d.kind, ...KINDS];
   sheet(`<h2>${old ? "記録を直す" : "飲んだお酒を記録"}</h2>
-    <div class="two">${slot("f", "表ラベル")}${slot("b", "裏ラベル")}</div>
+    ${old && old.src ? `<p class="small muted" style="margin:0 0 8px">${esc(old.src.l || "お店")}のお会計から入った記録です。</p>` : ""}<div class="two">${slot("f", "表ラベル")}${slot("b", "裏ラベル")}</div>
     <p class="small muted" id="fS" role="status" style="margin:6px 0 0">${scanReady() ? "撮ると、名前や産地、細かい情報が自動で入ります。写真は読み取りのためAI（Claude）に送られます。" : ""}</p>
     ${old || shot ? "" : `<div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="fV">「ラベル読み取り」の結果を貼る</button></div>`}
     <div class="field"><label for="fN">お酒の名前</label><input id="fN" value="${esc(d.name)}" placeholder="例：獺祭 純米大吟醸45" autocomplete="off"></div>
@@ -325,7 +346,7 @@ function edit(old, preset, shot){
     $$("[data-c]", el).forEach(b => b.onclick = () => { d.cups = Math.min(99, Math.max(1, d.cups + +b.dataset.c)); paint(); });
     $$("[data-r]", el).forEach(b => b.onclick = () => { d.rate = d.rate === +b.dataset.r ? 0 : +b.dataset.r; paint(); });
     if (old) $("[data-del]", el).onclick = () => sheet(`<h2>この記録を消しますか？</h2><p>${esc(old.name)}（${dateLabel(old.day)}）の記録と写真を消します。元に戻せません。</p><div class="acts"><button class="btn" data-x>やめる</button><button class="btn danger" data-ok>消す</button></div>`, e2 => {
-      $("[data-ok]", e2).onclick = () => { D.drinks = D.drinks.filter(x => x.id !== old.id); save(); delete photos[old.id]; delete photos[backId(old.id)]; photoTx(s => { s.delete(old.id); s.delete(backId(old.id)); }).catch(e => console.error(e)); close(); draw(); toast("消しました"); }; });
+      $("[data-ok]", e2).onclick = () => { D.drinks = D.drinks.filter(x => x.id !== old.id); if (old.src) D.hide.push(old.src.id); save(); delete photos[old.id]; delete photos[backId(old.id)]; photoTx(s => { s.delete(old.id); s.delete(backId(old.id)); }).catch(e => console.error(e)); close(); draw(); toast("消しました"); }; });
     ok.onclick = async () => {
       const name = N.value.trim(); if (!name) { toast("お酒の名前を入れてください"); N.focus(); return; }
       ok.disabled = true; busy++;
@@ -352,11 +373,161 @@ function win(d, n){
   sheet(`<div class="win"><div class="bigp">${prefShape(d.pref)}</div><h2>${esc(prefFull(d.pref))}を制覇！</h2><p>${esc(d.name)}で、日本地図の${n}か所目が塗れました。${n >= 47 ? "全国制覇です！" : `あと${47 - n}か所です。`}</p><div class="acts"><button class="btn pri" data-x>地図を見る</button></div></div>`);
 }
 
+/* ---------- お店とつなぐ ----------
+   お店が専用QRの置き場所（shops/<専用QRの文字列>/config/card）に載せた「日ごとの杯数」を読んで、自分の記録に入れる。
+   こちらからは何も書き込まないので、自分で付けた記録はお店に渡らない */
+const readToken = t => { const m = String(t).match(/(?:card\.html#|#s=)([0-9a-f]{32})(?![0-9a-f])/); return m ? m[1] : ""; };
+const SAME = [["name", "n"], ["pref", "p"], ["brewery", "b"], ["cups", "c"], ["place", "l"]];
+const untouched = d => SAME.every(([k, x]) => d[k] === d.src[x]) && !d.rate && !d.memo && !d.ph && !photos[d.id] && !photos[backId(d.id)] && !SPEC.some(([k]) => d[k]);
+function takeCards(sh, raw){
+  const who = /^[0-9a-z]{1,20}$/.test(raw.who) ? raw.who : ""; if (!who || !Array.isArray(raw.cards)) return null;  /* お店のアプリがまだ前の版 */
+  const recs = new Map(), shots = new Map(), hide = new Set(D.hide), shop = String(raw.shop || "").slice(0, 40);
+  for (const c of raw.cards) {
+    if (!c || !c.name || !c.days || typeof c.days !== "object") continue;
+    for (const [day, n] of Object.entries(c.days)) if (/^\d{4}-\d{2}-\d{2}$/.test(day) && +n > 0) {
+      const src = tidySrc({id:`${who}|${String(c.key).slice(0, 80)}|${day}`, n:c.name, p:c.pref, b:c.brewery, c:n, l:shop, ph:c.ph}); if (src) recs.set(src.id, {src, day});
+      if (src && src.ph && /^[\w-]{1,100}$/.test(c.itemId)) shots.set(src.ph, c.itemId);
+    }
+  }
+  let added = 0, changed = false; const have = new Set(), next = [];
+  for (const d of D.drinks) {
+    if (!d.src || !d.src.id.startsWith(who + "|")) { next.push(d); continue; }
+    const r = recs.get(d.src.id); have.add(d.src.id);
+    if (!r) { if (untouched(d)) changed = true; else next.push(d); continue; }  /* お店が直して消えた分。自分で手を入れた記録は残す */
+    if (JSON.stringify(r.src) === JSON.stringify(d.src)) { next.push(d); continue; }
+    const e = {...d, src:r.src}; for (const [k, x] of SAME) if (d[k] === d.src[x]) e[k] = r.src[x]; next.push(tidyDrink(e)); changed = true;
+  }
+  for (const [id, {src, day}] of recs) if (!have.has(id) && !hide.has(id)) { next.push(tidyDrink({id:uid(), name:src.n, pref:src.p, brewery:src.b, cups:src.c, place:src.l, day, at:Date.now() + added, src})); added++; }
+  const prev = D.drinks; D.drinks = next;
+  if (sh.who !== who || sh.name !== shop || sh.gone) { Object.assign(sh, {who, name:shop, gone:false}); changed = true; }
+  if (added) sh.at = Date.now();
+  if ((added || changed) && !save()) { D.drinks = prev; return null; }
+  return {added, changed, shots};
+}
+let cloudP = null;
+const cloud = () => cloudP || (cloudP = (async () => {
+  const b = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
+  if (!window.firebase) { await loadScript(b + "firebase-app-compat.js"); await Promise.all([loadScript(b + "firebase-auth-compat.js"), loadScript(b + "firebase-firestore-compat.js")]); }
+  if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+  await new Promise((res, rej) => { const off = firebase.auth().onAuthStateChanged(u => { off(); if (u) res(); else firebase.auth().signInAnonymously().then(res, rej); }, rej); });
+  return firebase.firestore();
+})().catch(e => { cloudP = null; throw e; }));
+const cardDoc = (db, t) => db.collection("shops").doc(t).collection("config").doc("card");
+const live = new Map(), held = new Map(); let heldT = 0;
+function listen(){
+  for (const [t, off] of live) if (!D.shops.some(s => s.t === t && s.on)) { live.delete(t); held.delete(t); off(); }
+  if (!D.started || !D.shops.some(s => s.on && !live.has(s.t))) return;
+  cloud().then(db => {
+    for (const s of D.shops) if (s.on && !live.has(s.t)) {
+      const t = s.t; live.set(t, () => {});
+      live.set(t, cardDoc(db, t).onSnapshot(x => { if (x.exists || !x.metadata.fromCache) { held.set(t, x.exists ? x.data() : null); receive(); } }, e => { console.error(e); live.delete(t); }));
+    }
+  }).catch(e => console.error(e));
+}
+/* 記録の画面を開いている間は待ち、閉じてから入れる */
+function receive(){
+  clearTimeout(heldT); if ($("#sheetRoot").innerHTML || $(".zoom")) { heldT = setTimeout(receive, 1000); return; }
+  for (const [t, raw] of [...held]) {
+    held.delete(t); const sh = D.shops.find(s => s.t === t && s.on); if (!sh) continue;
+    if (!raw) { if (!sh.gone) { sh.gone = true; save(); draw(); } continue; }
+    const had = Object.keys(fillOf(cardsOf())).length, r = takeCards(sh, raw); if (!r) continue;
+    if (r.added || r.changed) draw();
+    if (r.added) { const n = Object.keys(fillOf(cardsOf())).length - had; toast(`${sh.name || "お店"}から${r.added}件届きました${n > 0 ? `。${n}か所が新しく塗れました` : ""}`); }
+    shopPhotos(t, r.shots).catch(e => console.error(e));
+  }
+}
+async function shopPhotos(t, shots){
+  const need = [...shots].filter(([h]) => !photos["s-" + h]); if (!need.length) return; const db = await cloud(); let got = 0;
+  await Promise.all(need.map(async ([h, item]) => {
+    const v = (await db.collection("shops").doc(t).collection("menu").doc(item).get()).data();
+    if (!v || v.h !== h || typeof v.label !== "string" || v.label.length > 1.4e6 || !IMG.test(v.label)) return;
+    await photoTx(s => s.put(v.label, "s-" + h)); photos["s-" + h] = v.label; got++;
+  }));
+  if (got && !$("#sheetRoot").innerHTML) draw();
+}
+async function linkShop(t){
+  const known = D.shops.find(s => s.t === t); if (known && known.on && !known.gone) { toast(`${known.name || "このお店"}とは、もうつながっています`); return; }
+  sheet(`<h2>お店とつなぐ</h2><p>お店の記録を確かめています…</p><div class="acts"><button class="btn" data-x>やめる</button></div>`, null, true);
+  const mine = $("#sheetRoot .sheet"); let v = null, err = "";
+  try {
+    const db = await Promise.race([cloud(), new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 15000))]);
+    const x = await Promise.race([cardDoc(db, t).get(), new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 15000))]);
+    if (x.exists) v = x.data(); else err = "このQRは今は使えません。お店で新しいQRを見せてもらってください。";
+  } catch(e){ console.error(e); err = "つながりませんでした。電波のある所で、もう一度読み取ってください。"; }
+  if (!mine.isConnected) return;
+  if (!v) { sheet(`<h2>つなげませんでした</h2><p>${err}</p><div class="acts"><button class="btn pri" data-x>閉じる</button></div>`); return; }
+  const shop = String(v.shop || "").slice(0, 40), n = (Array.isArray(v.cards) ? v.cards : []).length;
+  sheet(`<h2>${esc(shop || "このお店")}とつなぎますか？</h2><p>「${esc(String(v.name || "").slice(0, 40))}」さんとしての記録です。${n ? `これまでに飲んだ${n}種類のお酒と、` : ""}これからのお会計で飲んだお酒が、自動で地図に入ります。</p>
+    <p class="small muted">自分で付けた記録や写真は、お店には渡りません。つなぐのは、いつでもやめられます。</p>
+    ${isIOS && !standalone() ? `<p class="small" style="color:var(--warn)">ホーム画面に「ほろめぐり」がある方は、ここではつながず、そちらを開いて「設定」の「お店のQRを読み取る」を使ってください。</p>` : ""}
+    <div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok>つなぐ</button></div>`, el => {
+    $("[data-ok]", el).onclick = () => {
+      /* QRを作り直したときは、同じお客さんの古いつながりと入れ替える */
+      const prev = D.shops, who = /^[0-9a-z]{1,20}$/.test(v.who) ? v.who : "", sh = tidyShop({t, who, name:shop, on:true});
+      D.shops = [...prev.filter(s => s.t !== t && !(who && s.who === who)), sh]; if (!save()) { D.shops = prev; return; }
+      close(); tab = "map"; sel = null; draw(); window.scrollTo(0, 0);
+      toast(who ? `${shop || "お店"}とつながりました` : "つながりました。お店のアプリを一度開くと、記録が届きます"); listen();
+    };
+  }, true);
+}
+/* お店のQRをアプリの中で読む。iPhone は普通のカメラで読むと Safari が開いてしまうため */
+async function readQr(){
+  const z = document.createElement("div"); z.className = "zoom"; z.setAttribute("role", "dialog"); z.setAttribute("aria-label", "お店のQRを読み取る");
+  z.innerHTML = `<div><video playsinline muted></video></div><p role="status">お店の画面のQRを映してください</p><div class="row"><button class="btn" data-shut>やめる</button><label class="btn" for="qrF" style="display:inline-flex;align-items:center">写真から</label><input type="file" id="qrF" accept="image/*" hidden><button class="btn" data-paste>リンクを貼る</button></div>`;
+  document.body.append(z);
+  const V = $("video", z), P = $("p", z); let stream = null, done = false;
+  const end = () => { done = true; if (stream) stream.getTracks().forEach(t => t.stop()); z.remove(); };
+  const got = text => { const t = readToken(text); if (!t) { P.textContent = "お店のQRではないようです。お会計のお店で出してもらった専用QRを映してください"; return; } end(); linkShop(t); };
+  const look = (src, w, h, max) => { const k = Math.min(1, max / Math.max(w, h)), cv = document.createElement("canvas"); cv.width = Math.round(w * k); cv.height = Math.round(h * k); const x = cv.getContext("2d", {willReadFrequently:true}); x.drawImage(src, 0, 0, cv.width, cv.height); const r = window.jsQR(x.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height); return r && r.data; };
+  $("[data-shut]", z).onclick = end;
+  $("[data-paste]", z).onclick = () => { end(); sheet(`<h2>お店のリンクを貼る</h2><p class="small muted">お店から送ってもらったリンクを貼ってください。</p><div class="field"><input id="qL" aria-label="お店のリンク" autocomplete="off" autocapitalize="none"></div><div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok>つなぐ</button></div>`, el => { $("[data-ok]", el).onclick = () => { const t = readToken($("#qL", el).value); if (t) linkShop(t); else toast("お店のリンクではないようです"); }; }, true); };
+  try { if (!window.jsQR) await loadScript("jsqr.js"); } catch(e){ P.textContent = "電波のある所で開き直してください"; return; }
+  $("#qrF", z).onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; let t = null; try { t = await readPhoto(f, i => look(i, i.naturalWidth, i.naturalHeight, 1000)); } catch(x){} if (t) got(t); else P.textContent = "写真の中にQRが見つかりません。QRを大きく写してください"; };
+  try { const s = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}, audio:false}); if (done) { s.getTracks().forEach(t => t.stop()); return; } stream = s; V.srcObject = s; await V.play(); }
+  catch(e){ if (!done) P.textContent = "カメラを使えません。QRを写した写真を選ぶか、リンクを貼ってください"; return; }
+  const tick = () => { if (done) return; if (V.videoWidth) { const t = look(V, V.videoWidth, V.videoHeight, 700); if (t) got(t); } if (!done) setTimeout(tick, 200); };
+  tick();
+}
+/* 同じ日に、自分で撮った記録とお店から届いた記録が同じお酒らしいもの */
+const brandOf = n => { const h = suggest(n).hit[0]; return h ? h[3] : ""; };
+function sameSake(a, b){ const x = norm(a), y = norm(b); if (x === y) return true; if (Math.min(x.length, y.length) > 1 && (x.startsWith(y) || y.startsWith(x))) return true; const p = brandOf(a); return !!p && p === brandOf(b); }
+function dupPairs(){
+  const own = D.drinks.filter(d => !d.src), used = new Set(), out = [];
+  for (const s of D.drinks) if (s.src) { const o = own.find(d => d.day === s.day && !used.has(d.id) && !(d.apart || []).includes(s.src.id) && sameSake(d.name, s.name)); if (o) { used.add(o.id); out.push([o, s]); } }
+  return out;
+}
+function dupBar(){ const n = dupPairs().length; return n ? `<div class="banner" style="margin:0 0 12px"><span>お店から届いた記録と、自分で付けた記録が同じかもしれません（${n}件）。</span><button class="btn sm" id="dup">確かめる</button></div>` : ""; }
+function wireDup(){ if ($("#dup")) $("#dup").onclick = askDup; }
+function askDup(){
+  const [o, s] = dupPairs()[0] || []; if (!o) { close(); draw(); return; }
+  const row = (d, t) => `<div class="rec" style="padding:8px 12px">${photoKey(d) ? `<img class="th" src="${esc(photos[photoKey(d)])}" alt="">` : `<span class="th">${esc(PREFS[d.pref] || "")}</span>`}<span class="grow"><span class="small muted">${t}</span><br><b>${esc(d.name)}</b><br><span class="small muted">${esc([d.cups + "杯", d.place].filter(Boolean).join("・"))}</span></span></div>`;
+  sheet(`<h2>同じお酒ですか？</h2><p>${dateLabel(o.day)}の記録です。</p><div class="list">${row(o, "自分で付けた記録")}${row(s, "お店から届いた記録")}</div>
+    <p class="small muted">同じなら1つにまとめます。名前と写真は自分の記録のまま、杯数はお店の${s.cups}杯にします。</p>
+    <div class="acts"><button class="btn" data-no>別のお酒</button><button class="btn pri" data-yes>同じお酒</button></div><div class="acts"><button class="btn" data-x>後で決める</button></div>`, el => {
+    const put = async list => { const prev = D.drinks; D.drinks = list; if (!save()) { D.drinks = prev; return; } askDup(); };
+    $("[data-no]", el).onclick = () => put(D.drinks.map(d => d.id === o.id ? {...d, apart:[...(d.apart || []), s.src.id]} : d));
+    $("[data-yes]", el).onclick = async e => {
+      e.target.disabled = true;
+      const mv = [[s.id, o.id], [backId(s.id), backId(o.id)]].filter(([a]) => photos[a]);
+      try { if (mv.length) await photoTx(st => mv.forEach(([a, b]) => { if (!photos[b]) st.put(photos[a], b); st.delete(a); })); } catch(x){ e.target.disabled = false; toast("写真を保存できませんでした。スマホの空き容量を確かめてください"); return; }
+      mv.forEach(([a, b]) => { if (!photos[b]) photos[b] = photos[a]; delete photos[a]; });
+      const m = {...o, src:s.src, cups:s.cups, ph:!!photos[o.id], apart:[]}; for (const k of ["pref", "brewery", "place", "rate", "memo", ...SPEC.map(x => x[0])]) if (!m[k]) m[k] = s[k];
+      put(D.drinks.filter(d => d.id !== s.id).map(d => d.id === o.id ? tidyDrink(m) : d));
+    };
+  });
+}
+let wantShop = "";
+function takeShop(){ const t = readToken(location.hash); if (!t || (standalone() && isIOS && D.shops.some(s => s.t === t))) return; wantShop = t; }
+function askShop(){ if (!wantShop || !D.started) return; const t = wantShop; wantShop = ""; linkShop(t); }
+
 /* ---------- 設定 ---------- */
 const appUrl = () => new URL("./", location.href.split(/[?#]/)[0]).href;
 function drawSet(){
   $("#page").innerHTML = `<h1>設定</h1>
     <div class="field"><label for="sN">呼び名（地図とカードに出ます）</label><input id="sN" maxlength="20" value="${esc(D.name)}" placeholder="例：ゆう"></div>
+    <h3>お店とつなぐ</h3><p class="small muted">お店で「専用QR」を見せてもらって読み取ると、お会計のたびに、飲んだお酒が自動で入ります。</p>
+    ${D.shops.some(s => s.on) ? `<div class="list" style="margin-bottom:10px">${D.shops.filter(s => s.on).map(s => `<div class="rec" style="padding:10px 12px"><span class="grow"><b>${esc(s.name || "お店")}</b><br><span class="small muted">${s.gone ? "お店側で止まっています。新しいQRを見せてもらってください" : s.at ? `最後に届いた日：${esc(dateLabel(dayOf(s.at)))}` : "つながっています"}</span></span><button class="btn sm" data-off="${s.t}">やめる</button></div>`).join("")}</div>` : ""}
+    <button class="btn pri" id="sS">お店のQRを読み取る</button>
     <h3>友だちに教える</h3><p class="small muted">友だちは自分のスマホで、自分の地図を作れます。あなたの記録は渡りません。</p><button class="btn pri" id="sQ">QRを見せる</button>
     <h3>記録の控え</h3><p class="small muted">記録と写真はこのスマホの中だけにあります。スマホを替える前や、ときどき、控えを保存してください。</p>
     <div class="row"><button class="btn" id="sE">控えを保存</button><label class="btn" for="sI" style="display:inline-flex;align-items:center">控えから戻す</label><input type="file" id="sI" accept=".json,application/json" hidden></div>
@@ -374,6 +545,8 @@ function drawSet(){
   $("#sC").onchange = e => { const c = e.target.value.trim(); if (c && !/^[0-9A-Za-z-]{20,64}$/.test(c)) { toast("合言葉は20文字以上の英数字です"); return; } if (setScan({...D.settings, scanCode:c})) toast("保存しました"); };
   $("#sU").onchange = e => { const t = e.target.value.trim(); let u = ""; if (t) { try { const x = new URL(/^https?:/.test(t) ? t : "https://" + t); if (!/\.workers\.dev$/.test(x.hostname)) throw 0; u = `https://${x.hostname}/`; } catch(x){ toast("workers.dev で終わるアドレスを入れてください"); return; } } if (setScan({...D.settings, scanUrl:u})) { drawSet(); toast(scanReady() ? "読み取りが使えるようになりました。ラベルを撮って試してください" : "保存しました"); } };
   $("#sG").onclick = async () => { if (!D.settings.scanCode && !setScan({...D.settings, scanCode:uid()})) return; $("#sC").value = D.settings.scanCode; try { await navigator.clipboard.writeText(D.settings.scanCode); toast("合言葉をコピーしました"); } catch(e){ $("#sC").select(); toast("合言葉を長押ししてコピーしてください"); } };
+  $("#sS").onclick = readQr;
+  $$("[data-off]").forEach(b => b.onclick = () => { const s = D.shops.find(x => x.t === b.dataset.off); if (!s) return; sheet(`<h2>つなぐのをやめますか？</h2><p>${esc(s.name || "このお店")}のお会計は、これから入らなくなります。これまでに届いた記録は残ります。</p><div class="acts"><button class="btn" data-x>戻る</button><button class="btn danger" data-ok>やめる</button></div>`, el => { $("[data-ok]", el).onclick = () => { s.on = false; save(); listen(); close(); draw(); toast("つなぐのをやめました"); }; }); });
   $("#sQ").onclick = showQr; $("#sE").onclick = backup; $("#sI").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) restore(f); };
 }
 async function showQr(){
@@ -388,19 +561,19 @@ async function showQr(){
   });
 }
 async function backup(){
-  const ph = {}; for (const d of D.drinks) for (const k of [d.id, backId(d.id)]) if (photos[k]) ph[k] = photos[k];
-  const name = `ほろめぐり_${today()}.json`, file = new File([JSON.stringify({app:"horo", v:1, name:D.name, drinks:D.drinks, photos:ph})], name, {type:"application/json"});
+  const ph = {}; for (const d of D.drinks) for (const k of [d.id, backId(d.id), d.src ? "s-" + d.src.ph : ""]) if (photos[k]) ph[k] = photos[k];
+  const name = `ほろめぐり_${today()}.json`, file = new File([JSON.stringify({app:"horo", v:1, name:D.name, drinks:D.drinks, shops:D.shops, hide:D.hide, photos:ph})], name, {type:"application/json"});
   try { if (isIOS && navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file]}); return; } } catch(e){ if (e.name === "AbortError") return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 async function restore(f){
   let o; try { o = JSON.parse(await f.text()); if (o.app !== "horo" || !Array.isArray(o.drinks)) throw 0; } catch(e){ toast("ほろめぐりの控えではないようです"); return; }
-  const have = new Set(D.drinks.map(d => d.id)), add = tidy(o).drinks.filter(d => !have.has(d.id)), ph = add.flatMap(d => [d.id, backId(d.id)]).filter(k => o.photos && typeof o.photos[k] === "string" && IMG.test(o.photos[k]));
+  const from = tidy(o), have = new Set(D.drinks.flatMap(d => [d.id, d.src ? d.src.id : ""])), add = from.drinks.filter(d => !have.has(d.id) && !(d.src && have.has(d.src.id))), ph = add.flatMap(d => [d.id, backId(d.id), d.src && d.src.ph ? "s-" + d.src.ph : ""]).filter(k => o.photos && typeof o.photos[k] === "string" && IMG.test(o.photos[k]));
   sheet(`<h2>控えから戻しますか？</h2><p>控えにある${o.drinks.length}件のうち、このスマホにない${add.length}件を足します。今ある記録は消えません。</p><div class="acts"><button class="btn" data-x>やめる</button><button class="btn pri" data-ok ${add.length ? "" : "disabled"}>戻す</button></div>`, el => {
     $("[data-ok]", el).onclick = async () => {
       try { await photoTx(s => ph.forEach(k => s.put(o.photos[k], k))); } catch(e){ toast("写真を保存できませんでした"); return; }
-      ph.forEach(k => { photos[k] = o.photos[k]; }); const prev = D.drinks; D.drinks = [...prev, ...add]; if (!D.name) D.name = tidy(o).name;
-      if (!save()) { D.drinks = prev; return; } close(); tab = "map"; draw(); toast(`${add.length}件を戻しました`);
+      ph.forEach(k => { photos[k] = o.photos[k]; }); const prev = D; D = {...D, drinks:[...D.drinks, ...add], name:D.name || from.name, hide:[...new Set([...D.hide, ...from.hide])], shops:[...D.shops, ...from.shops.filter(s => !D.shops.some(x => x.t === s.t || (s.who && x.who === s.who)))]};
+      if (!save()) { D = prev; return; } listen(); close(); tab = "map"; draw(); toast(`${add.length}件を戻しました`);
     };
   });
 }
@@ -417,22 +590,24 @@ function welcome(){
   $("#page").innerHTML = `<h1>ほろめぐり</h1><p>飲んだ日本酒のラベルを撮って残すと、そのお酒の産地が日本地図に塗られていきます。</p>
     <div class="mapwrap">${jpMapSvg({2:1, 5:2, 15:3, 20:1, 29:2, 35:3, 41:1})}</div>
     ${standalone() ? "" : `<h3>先にホーム画面へ入れてください</h3>${howTo()}${isIOS ? `<p class="small" style="color:var(--warn)">iPhoneでは、Safariで付けた記録はホーム画面のアプリに引き継がれません。先に追加してから始めてください。</p>` : ""}`}
+    ${wantShop ? `<p class="banner"><span>お店のQRを読み取りました。${isIOS && !standalone() ? "ホーム画面に入れてから開くと、お店とつなげます。もうホーム画面に「ほろめぐり」がある方は、そちらの「設定」の「お店のQRを読み取る」を使ってください。" : "「はじめる」を押すと、お店とつなげます。"}</span></p>` : ""}
     <div class="field"><label for="wN">呼び名（なくても大丈夫です）</label><input id="wN" maxlength="20" placeholder="例：ゆう"></div>
     <div class="acts" style="margin-top:16px"><button class="btn ${isIOS && !standalone() ? "" : "pri"}" id="wGo" style="width:100%">${isIOS && !standalone() ? "このままSafariで使う" : "20歳以上です。はじめる"}</button></div>
     <p class="small muted">20歳未満の方は使えません。記録と写真は、このスマホの中だけに保存されます。${scanReady() ? "ラベルの写真は、お酒の名前を読み取るためにAI（Claude）にも送られます。" : ""}</p>`;
-  $("#wGo").onclick = () => { D.name = $("#wN").value.trim(); D.started = true; if (save()) { draw(); window.scrollTo(0, 0); } };
+  $("#wGo").onclick = () => { D.name = $("#wN").value.trim(); D.started = true; if (save()) { draw(); window.scrollTo(0, 0); askShop(); } };
 }
 $$("#nav [data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; sel = null; draw(); window.scrollTo(0, 0); });
 $("#add").onclick = () => edit();
 document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
 /* 別のタブで記録が増えたら読み直す */
-window.addEventListener("storage", e => { if (e.key === KEY && e.newValue) { try { D = tidy(JSON.parse(e.newValue)); } catch(x){ return; } loadPhotos().catch(() => {}).then(() => { if (!$("#sheetRoot").innerHTML) draw(); }); } });
-takeLink();
+window.addEventListener("storage", e => { if (e.key === KEY && e.newValue) { try { D = tidy(JSON.parse(e.newValue)); } catch(x){ return; } loadPhotos().catch(() => {}).then(() => { if (!$("#sheetRoot").innerHTML) draw(); listen(); }); } });
+takeLink(); takeShop();
 /* iPhone の Safari では、ホーム画面に追加するときまでリンクの設定を残しておく */
-if (/^#r=/.test(location.hash) && (standalone() || !isIOS)) history.replaceState(null, "", location.pathname + location.search);
-window.addEventListener("hashchange", () => { takeLink(); draw(); });
-draw();
-loadPhotos().then(draw, e => { console.error(e); if (D.started) toast("写真を読み込めませんでした"); });
+if (/^#[rs]=/.test(location.hash) && (standalone() || !isIOS)) history.replaceState(null, "", location.pathname + location.search);
+window.addEventListener("hashchange", () => { takeLink(); takeShop(); draw(); askShop(); });
+draw(); askShop();
+loadPhotos().then(draw, e => { console.error(e); if (D.started) toast("写真を読み込めませんでした"); }).then(listen);
+window.addEventListener("online", listen); document.addEventListener("visibilitychange", () => { if (!document.hidden) listen(); });
 loadBrands().catch(() => {});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

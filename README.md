@@ -17,15 +17,23 @@
 
 ## お客さん用のほろめぐり（`horo/`）
 
-お客さんが自分でラベルを撮って、どこで飲んだお酒でも残せるアプリです。産地で日本地図が塗られ、お酒カードがたまります。お店のアプリとはまだつながっていません。
+お客さんが自分でラベルを撮って、どこで飲んだお酒でも残せるアプリです。産地で日本地図が塗られ、お酒カードがたまります。お店の専用QRを読み取ると、お会計で飲んだお酒が自動で入ります。
 
 - 記録と写真は、そのスマホの中だけに保存します（localStorage の `horo-data-v1` と IndexedDB の `horo-photos`）。設定から控えのファイルを保存・復元できます
 - 銘柄から産地と蔵元を入れるために [さけのわデータ](https://muro.sakenowa.com/sakenowa-data/) を `horo/brands.json`（名前・蔵元・県番号、人気順）にして使っています。画面の帰属表示は消さないでください
 - 別のページ「ラベル読み取り」でコピーした内容（`oaisoLabels`）を貼ると、名前・産地・蔵元・写真が入ります
 - `worker/label-scan.js` のURLと合言葉（`GUEST_CODE`）を設定に入れると、アプリの中で撮るだけで読み取れます。設定はQRやリンク（`#r=`）で知り合いにも渡せます
 
+### お店とのつなぎ
+
+- 入口は、お店のアプリで作る専用QR（`card.html#…`）です。`card.html` の「自分のほろめぐりに入れる」か、お客さん用の設定の「お店のQRを読み取る」からつなぎます
+- お店側が `shops/<専用QRの文字列>/config/card` に載せる `days`（日ごとの杯数）・`shop`（店名）・`who`（QRを作り直しても変わらないお客さんの印）を、お客さん用が読んで取り込みます。お客さん用からは何も書き込みません
+- 取り込んだ記録には `src`（お店が載せた値）が付きます。お店が直すと追いかけますが、お客さんが手を入れた項目は上書きしません。消した記録は `hide` に残し、二度と入れません
+- 同じ日の同じお酒を自分でも付けていたら「同じお酒ですか？」と聞いて1つにまとめます
+- 専用QRの文字列を知っている人は、今の `firestore.rules` では書き込みもできます。広く配る前に、お客さん側を読むだけに絞ってください
+
 ## 開発
 
 `src/app.html` を編集してから `python3 build.py` を実行すると `index.html`、見本用の `demo.html`、専用QRの `card.html`（`src/card.html` に共用部分を差し込んだもの）、お客さん用の `horo/index.html`（`src/horo.html` に同じ部分を差し込んだもの）が作られます。
 
-`qrcode.js` は [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4（MIT）です。
+`qrcode.js` は [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4（MIT）、`horo/jsqr.js` は [jsQR](https://github.com/cozmo/jsQR) 1.4.0（Apache-2.0）です。

@@ -47,6 +47,8 @@ function draw(){
     <div class="kpis"><div class="kpi main"><span>制覇した都道府県</span><b class="num">${Object.keys(fill).length}<small> / 47</small></b></div><div class="kpi"><span>集めたカード</span><b class="num">${page.cards.length}枚</b></div></div>
     <div class="mapwrap">${jpMapSvg(fill, {sel})}</div>
     <p class="small muted" style="margin:4px 0 0;text-align:center">${sel ? `<b>${esc(prefFull(sel))}</b>：${here.length ? here.map(c => esc(c.name)).join("、") : "まだ飲んでいません"}` : "県を押すと、そこで飲んだお酒が見られます。"}</p>
+    <a class="btn pri" href="horo/#s=${token}" style="display:block;text-align:center;text-decoration:none;margin-top:16px">自分のほろめぐりに入れる</a>
+    <p class="small muted" style="margin:6px 0 0">ほかのお店や家で飲んだお酒と、1枚の地図にまとめられます。お会計のたびに自動で増えます。無料です。</p>
     <h3>お酒カード</h3>
     ${page.cards.length ? `<div class="cards">${page.cards.map(c => sakeCard(c)).join("")}</div>` : `<div class="empty-note">お会計をすると、飲んだお酒がここに増えていきます。</div>`}
     <p class="small muted">3杯で「なじみ」、10杯で「殿堂入り」になります。ブックマークやホーム画面に追加しておくと、いつでも見られます。</p>`;
