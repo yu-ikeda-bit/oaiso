@@ -1,0 +1,20 @@
+{
+  "name": "oaiso-label",
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ANTHROPIC_API_KEY": {
+        "description": "Claude Console の API keys で作った鍵（sk-ant- で始まる文字）を貼ります"
+      },
+      "GUEST_CODE": {
+        "description": "ほろめぐりの「設定」でコピーした合言葉（20文字以上）を貼ります"
+      }
+    }
+  }
+}

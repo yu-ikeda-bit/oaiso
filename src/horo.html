@@ -151,6 +151,10 @@ function suggest(q){
 /* 同じ名前の銘柄が別の県にもあるときは、自動では決めない */
 function sureOrigin(q){ const {hit} = suggest(q); if (!hit.length) return null; const top = hit.filter(b => b[3] === hit[0][3]); return top.length === 1 ? top[0] : null; }
 
+/* 銘柄データにない名前でも、蔵元が載っていて県が1つに決まるなら、そこから産地を出す */
+const corp = b => norm(String(b || "").replace(/(株式|有限|合名|合資|合同)会社|[(（][株有名資][)）]/g, ""));
+function prefOfBrewery(b){ const k = corp(b); if (k.length < 2) return 0; const l = new Set(brands.filter(x => corp(x[1]) === k).map(x => x[2])); return l.size === 1 ? [...l][0] : 0; }
+
 /* ---------- 集計 ---------- */
 function cardsOf(){
   const m = new Map();
@@ -261,7 +265,7 @@ async function askLabels(got){
 }
 /* 1本なら記録の画面に入れる。何本もあれば、確かめてからまとめて記録する */
 function useLabels(l){
-  l = l.map(x => { const g = x.pref ? null : sureOrigin(x.name); return g ? {...x, pref:g[2], brewery:x.brewery || g[1]} : x; });
+  l = l.map(x => { if (x.pref) return x; const g = sureOrigin(x.name); return g ? {...x, pref:g[2], brewery:x.brewery || g[1]} : {...x, pref:prefOfBrewery(x.brewery)}; });
   if (l.length === 1) { const {photo, back, ...x} = l[0]; edit(null, x, {f:photo, b:back}); return; }
   sheet(`<h2>${l.length}本をまとめて記録</h2><div class="list">${l.map(x => `<div class="rec" style="padding:8px 12px">${x.photo ? `<img class="th" src="${esc(x.photo)}" alt="">` : `<span class="th"></span>`}<span class="grow"><b>${esc(x.name)}</b><br><span class="small muted">${esc([prefFull(x.pref) || "産地なし", x.brewery].filter(Boolean).join("・"))}</span></span></div>`).join("")}</div>
     <div class="field"><label for="mL">飲んだ所</label><input id="mL" value="${esc(lastPlace)}" placeholder="お店の名前・家など"></div><p class="small muted">今日の分として1杯ずつ記録します。後から「記録」で直せます。</p>
@@ -333,13 +337,14 @@ function edit(old, preset, shot){
       let got = true;
       try { pic[k] = await (k === "f" ? shrink : shrinkBack)(f); raw[k] = f; showPhoto(); } catch(x){ got = false; S.style.color = "var(--warn)"; S.textContent = "この写真は読み込めません。撮り直してください"; }
       if (!--loading) ok.disabled = false; if (!got || my !== busy) return;
-      if (!scanReady()) { if (!N.value) S.textContent = "ラベルを見ながら、お酒の名前を入れてください。"; return; }
+      if (!scanReady()) { S.textContent = "写真だけ入れました。文字の読み取りは、まだ使えません（「設定」で使えるようにできます）。"; return; }
       S.textContent = "ラベルを読み取っています…（10秒ほどかかることがあります）";
       try {
         const v = await scan([raw.f, raw.b].filter(Boolean)); if (my !== busy || !el.isConnected) return;
         if (!v.name && !N.value) S.textContent = "お酒の名前を読めませんでした。近づけて撮り直すか、名前を入れてください";
         else S.textContent = (v.unsure || []).length ? "読み取りました。自信のない所があるので、名前と産地を確かめてください" : "読み取りました。合っているか確かめてください";
-        if (v.name && (!N.value || N.value === auto.name)) { N.value = auto.name = v.name; guess(); $("#fSug", el).hidden = true; } if (v.pref) put(v.pref, v.brewery || B.value);
+        if (v.name && (!N.value || N.value === auto.name)) { N.value = auto.name = v.name; guess(); $("#fSug", el).hidden = true; } 
+        const pf = v.pref || +P.value || prefOfBrewery(v.brewery); if (pf || v.brewery) put(pf, v.brewery || B.value);
         const sp = specOf(v); for (const [x] of SPEC) if (sp[x]) fill(x, sp[x]);
       } catch(x){ if (my === busy && el.isConnected) { S.style.color = "var(--warn)"; S.textContent = `${SCAN_ERR[x.message] || "読み取れませんでした"}。名前を手で入れてください`; } }
     });
@@ -521,6 +526,16 @@ function takeShop(){ const t = readToken(location.hash); if (!t || (standalone()
 function askShop(){ if (!wantShop || !D.started) return; const t = wantShop; wantShop = ""; linkShop(t); }
 
 /* ---------- 設定 ---------- */
+const DEPLOY = "https://deploy.workers.cloudflare.com/?url=https://github.com/yu-ikeda-bit/oaiso/tree/main/worker";
+/* 写真なしで呼ぶと、合言葉と設定が正しいときだけ「写真がない（400）」と返る。お金はかからない */
+async function checkScan(){
+  const {scanUrl, scanCode} = D.settings; let r, v = {};
+  try { r = await fetch(scanUrl, {method:"POST", headers:{"content-type":"application/json", "x-staff-code":scanCode}, body:JSON.stringify({images:[]})}); v = await r.json().catch(() => ({})); } catch(e){ return [false, "つながりません。URLが合っているか、中継役ができあがっているかを確かめてください。"]; }
+  if (r.status === 400 && v.error === "image") return [true, "つながりました。「飲んだ ＋」でラベルを撮って試してください。"];
+  if (v.error === "code") return [false, "合言葉が違います。上の合言葉と、Cloudflare の GUEST_CODE を同じにしてください。"];
+  if (v.error === "setup") return [false, "中継役に、鍵（ANTHROPIC_API_KEY）か合言葉（GUEST_CODE）が入っていません。"];
+  return [false, "中継役ではない所につながっているようです。URLを確かめてください。"];
+}
 const appUrl = () => new URL("./", location.href.split(/[?#]/)[0]).href;
 function drawSet(){
   $("#page").innerHTML = `<h1>設定</h1>
@@ -531,19 +546,27 @@ function drawSet(){
     <h3>友だちに教える</h3><p class="small muted">友だちは自分のスマホで、自分の地図を作れます。あなたの記録は渡りません。</p><button class="btn pri" id="sQ">QRを見せる</button>
     <h3>記録の控え</h3><p class="small muted">記録と写真はこのスマホの中だけにあります。スマホを替える前や、ときどき、控えを保存してください。</p>
     <div class="row"><button class="btn" id="sE">控えを保存</button><label class="btn" for="sI" style="display:inline-flex;align-items:center">控えから戻す</label><input type="file" id="sI" accept=".json,application/json" hidden></div>
-    <h3>AIのラベル読み取り</h3><p class="small muted">${scanReady() ? "使えます。ラベルを撮ると、名前や産地、細かい情報が自動で入ります。" : "まだ使えません。読み取り付きのリンクをもらったら、下に貼ってください。"}</p>
+    <h3>ラベルの文字の読み取り</h3><p class="small muted">${scanReady() ? "使えます。ラベルを撮ると文字を読み取って、名前や産地、細かい情報を入れます。" : "まだ使えません。使えるようになると、撮るだけで文字を読み取って欄に入れます。読み取り付きのリンクをもらった方は、下に貼ってください。"}</p>
     ${scanReady() ? "" : `<div class="field"><label for="sL">読み取り付きのリンク</label><input id="sL" type="text" placeholder="ここに貼る" autocomplete="off" autocapitalize="none"></div>`}
     <details style="margin-top:12px"><summary class="small">読み取りを自分で用意する方の設定</summary>
-      <div class="field"><label for="sC">合言葉（Cloudflare の GUEST_CODE と同じもの）</label><input id="sC" value="${esc(D.settings.scanCode)}" autocomplete="off" autocapitalize="none"></div>
+      <p class="small muted">最初に一度だけの準備です。費用は1枚で約3円の見込みで、前払いの残高から引かれます。</p>
+      <ol class="steps small"><li><a href="https://platform.claude.com/" target="_blank" rel="noopener">Claude Console</a> に登録して残高を買い、「API keys」で鍵を作って控えます。自動チャージは付けないでください。</li>
+        <li>下のボタンで合言葉をコピーします。</li>
+        <li><a href="${DEPLOY}" target="_blank" rel="noopener">中継役を作るページ</a>を開き、CloudflareとGitHubにログインします。<b>ANTHROPIC_API_KEY</b> に1の鍵、<b>GUEST_CODE</b> に2の合言葉を貼って、作成を押します。</li>
+        <li>できあがったアドレス（workers.dev で終わるもの）を、下の「読み取りのURL」に貼ります。</li></ol>
+      <div class="field"><label for="sC">合言葉（GUEST_CODE と同じもの）</label><input id="sC" value="${esc(D.settings.scanCode)}" autocomplete="off" autocapitalize="none"></div>
       <div class="row" style="margin-top:8px"><button class="btn sm" id="sG">${D.settings.scanCode ? "合言葉をコピー" : "合言葉を作ってコピー"}</button></div>
-      <div class="field"><label for="sU">読み取りのURL</label><input id="sU" type="url" value="${esc(D.settings.scanUrl)}" placeholder="https://….workers.dev" autocomplete="off"></div></details>
+      <div class="field"><label for="sU">読み取りのURL</label><input id="sU" type="url" value="${esc(D.settings.scanUrl)}" placeholder="https://….workers.dev" autocomplete="off"></div>
+      <div class="row" style="margin-top:8px"><button class="btn sm" id="sK" ${scanReady() ? "" : "hidden"}>つながるか確かめる</button></div><p class="small" id="sR" role="status"></p></details>
     ${standalone() ? "" : `<h3>ホーム画面に入れる</h3>${howTo()}`}
     <p class="small muted" style="margin-top:28px">20歳未満の飲酒は法律で禁止されています。お酒は適量を楽しみましょう。<br>銘柄の情報に<a href="https://sakenowa.com" target="_blank" rel="noopener" style="color:inherit">さけのわデータを利用しています</a>。</p>`;
   $("#sN").onchange = e => { D.name = e.target.value.trim(); save(); toast("保存しました"); };
   const setScan = v => { const was = D.settings; D.settings = v; if (!save()) { D.settings = was; return false; } return true; };
   if ($("#sL")) $("#sL").onchange = e => { if (!e.target.value.trim()) return; const v = readLink(e.target.value); if (!v) { toast("読み取り付きのリンクではないようです"); return; } if (setScan(v)) { drawSet(); toast("ラベルの読み取りが使えるようになりました"); } };
   $("#sC").onchange = e => { const c = e.target.value.trim(); if (c && !/^[0-9A-Za-z-]{20,64}$/.test(c)) { toast("合言葉は20文字以上の英数字です"); return; } if (setScan({...D.settings, scanCode:c})) toast("保存しました"); };
-  $("#sU").onchange = e => { const t = e.target.value.trim(); let u = ""; if (t) { try { const x = new URL(/^https?:/.test(t) ? t : "https://" + t); if (!/\.workers\.dev$/.test(x.hostname)) throw 0; u = `https://${x.hostname}/`; } catch(x){ toast("workers.dev で終わるアドレスを入れてください"); return; } } if (setScan({...D.settings, scanUrl:u})) { drawSet(); toast(scanReady() ? "読み取りが使えるようになりました。ラベルを撮って試してください" : "保存しました"); } };
+  $("#sU").onchange = e => { const t = e.target.value.trim(); let u = ""; if (t) { try { const x = new URL(/^https?:/.test(t) ? t : "https://" + t); if (!/\.workers\.dev$/.test(x.hostname)) throw 0; u = `https://${x.hostname}/`; } catch(x){ toast("workers.dev で終わるアドレスを入れてください"); return; } } if (setScan({...D.settings, scanUrl:u})) { drawSet(); if (scanReady()) { $("#sU").closest("details").open = true; check(); } else toast("保存しました"); } };
+  const check = async () => { const p = $("#sR"); p.style.color = ""; p.textContent = "確かめています…"; const [ok, t] = await checkScan(); if (!p.isConnected) return; p.style.color = ok ? "var(--sugi)" : "var(--warn)"; p.textContent = t; };
+  $("#sK").onclick = check;
   $("#sG").onclick = async () => { if (!D.settings.scanCode && !setScan({...D.settings, scanCode:uid()})) return; $("#sC").value = D.settings.scanCode; try { await navigator.clipboard.writeText(D.settings.scanCode); toast("合言葉をコピーしました"); } catch(e){ $("#sC").select(); toast("合言葉を長押ししてコピーしてください"); } };
   $("#sS").onclick = readQr;
   $$("[data-off]").forEach(b => b.onclick = () => { const s = D.shops.find(x => x.t === b.dataset.off); if (!s) return; sheet(`<h2>つなぐのをやめますか？</h2><p>${esc(s.name || "このお店")}のお会計は、これから入らなくなります。これまでに届いた記録は残ります。</p><div class="acts"><button class="btn" data-x>戻る</button><button class="btn danger" data-ok>やめる</button></div>`, el => { $("[data-ok]", el).onclick = () => { s.on = false; save(); listen(); close(); draw(); toast("つなぐのをやめました"); }; }); });

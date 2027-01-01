@@ -38,6 +38,10 @@
 - お客さん用（`horo/` と `card.html`）：名前は「ほろめぐり」、紺地に徳利のアイコン（`icon.svg`・`icon-192.png`・`icon-512.png`）
 - お店用（`index.html` と `demo.html`）：名前は「ほろめぐり お店用」、ホーム画面では「お店ほろ」、赤地にのれんのアイコン（`icon-shop*`）
 
+### 読み取りの中継役の作り方
+
+`worker/` はそれだけで動く形にしてあり、[Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/yu-ikeda-bit/oaiso/tree/main/worker) で作れます（`ANTHROPIC_API_KEY` と `GUEST_CODE` を聞かれます。お店でも使うなら、後から `STAFF_CODE` を足します）。作った人の GitHub に写しができるので、`label-scan.js` を直したら写しにも反映が必要です。`label-scan.js` を手で貼り付けて作ることもできます。
+
 ## 開発
 
 `src/app.html` を編集してから `python3 build.py` を実行すると `index.html`、見本用の `demo.html`、専用QRの `card.html`（`src/card.html` に共用部分を差し込んだもの）、お客さん用の `horo/index.html`（`src/horo.html` に同じ部分を差し込んだもの）が作られます。

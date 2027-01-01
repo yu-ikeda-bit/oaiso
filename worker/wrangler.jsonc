@@ -1,0 +1,9 @@
+{
+  // 「Deploy to Cloudflare」で中継役を作るときの設定。値（鍵・合言葉）はここに書かない
+  "name": "oaiso-label",
+  "main": "label-scan.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // 設定画面で足した値（STAFF_CODE、MODEL など）を、作り直しても消さない
+  "keep_vars": true
+}
